@@ -7,6 +7,8 @@ import funkin.game.Rating;
 import funkin.data.Song;
 import funkin.data.StageData;
 
+import funkin.backend.ChartEventParams;
+
 import flash.media.Sound;
 
 import funkin.backend.parsers.CodenameParser;
@@ -354,9 +356,7 @@ class ModchartEditorState extends MusicBeatState
 		var easeStr:String = (ui.easeInput != null) ? ui.easeInput.text : '';
 		var playerStr:String = (ui.playerStepper != null) ? Std.string(ui.playerStepper.value) : '';
 
-		var combined:String = action + "," + modifier + "," + timeStr + "," + valueStr + "," + easeStr + "," + playerStr + ",-1";
-
-		eventNote.events[0][1] = combined;
+		eventNote.events[0] = ['Modchart Event', action, modifier, timeStr, valueStr, easeStr, playerStr];
 
 		eventNote.updateEventText();
 
@@ -434,13 +434,15 @@ class ModchartEditorState extends MusicBeatState
 			return;
 		}
 
+		Conductor.mapBPMChanges(PlayState.SONG);
+		Conductor.bpm = PlayState.SONG.bpm;
 		var bpm:Float = PlayState.SONG.bpm;
 		var reachedLimit:Bool = false;
 		for (secNum => section in PlayState.SONG.notes){
 			var secs:Null<Float> = cast section.sectionBeats;
 			if(secs == null || Math.isNaN(secs) || secs <= 0) section.sectionBeats = 4;
 	
-			if(section.changeBPM) bpm = section.bpm;
+			bpm = Conductor.getBPMFromStep(row).bpm;
 			var beat:Float = Conductor.calculateCrochet(bpm);
 			
 			cachedSectionRow.push(row);
@@ -451,7 +453,7 @@ class ModchartEditorState extends MusicBeatState
 			var lastTime:Float = time;
 			var rowRound:Int = Math.round(4 * section.sectionBeats);
 			row += rowRound;
-			time += beat * (rowRound / 4);
+			time = Conductor.stepToSeconds(row);
 
 			for (note in section.sectionNotes){
 				if(secNum > 0 && note[0] < lastTime) note[0] = lastTime;
@@ -484,11 +486,13 @@ class ModchartEditorState extends MusicBeatState
 			var rowRound:Int = Math.round(4 * sectionBeats);
 			var timeAdd:Float = beat * (rowRound / 4);
 			var mustHitSec:Bool = lastSection != null ? lastSection.mustHitSection : true;
-			var changeBpmSec:Bool = lastSection != null ? lastSection.changeBPM : false;
+			var changeBpmSec:Bool = false;
 			var altAnimSec:Bool = lastSection != null ? lastSection.altAnim : false;
-			var gfSec:Bool = lastSection != null ? lastSection.gfSection : false;
+			var gfSec:Bool = false;
 
 			while(!reachedLimit){
+				bpm = Conductor.getBPMFromStep(row).bpm;
+				beat = Conductor.calculateCrochet(bpm);
 				PlayState.SONG.notes.push({
 					sectionNotes: [],
 					sectionBeats: sectionBeats,
@@ -506,7 +510,7 @@ class ModchartEditorState extends MusicBeatState
 				cachedSectionBPMs.push(bpm);
 
 				row += rowRound;
-				time += timeAdd;
+				time = Conductor.stepToSeconds(row);
 
 				if(time >= FlxG.sound.music.length){
 					reachedLimit = true;
@@ -555,7 +559,7 @@ class ModchartEditorState extends MusicBeatState
 		var secRows:Null<Float> = cast cachedSectionRow[curSec];
 		if(secStartTime == null || secCrochet == null || secRows == null) return;
 
-		scrollY = (((Conductor.songPosition - secStartTime) / secCrochet * ChartEditorState.GRID_SIZE * 4) + (secRows * ChartEditorState.GRID_SIZE)) * curZoom - FlxG.height/2;
+		scrollY = Conductor.getStep(Conductor.songPosition) * ChartEditorState.GRID_SIZE * curZoom - FlxG.height/2;
 	}
 
 	var sectionFirstNoteID:Int = 0;
@@ -590,7 +594,7 @@ class ModchartEditorState extends MusicBeatState
 	{
 		if(sec != null) curSec = sec;
 		curSec = Std.int(FlxMath.bound(curSec, 0, PlayState.SONG.notes.length-1));
-		Conductor.bpm = cachedSectionBPMs[curSec];
+		Conductor.bpm = PlayState.SONG.bpm;
 
 		var hei:Float = 0;
 		if(curSec > 0)
@@ -770,9 +774,7 @@ class ModchartEditorState extends MusicBeatState
 
 	function positionNoteYOnTime(note:MetaNote, section:Int)
 	{
-		var time:Float = note.strumTime - cachedSectionTimes[section];
-		var noteY:Float = (time / cachedSectionCrochets[section]) * ChartEditorState.GRID_SIZE * 4 * curZoom;
-		noteY += cachedSectionRow[section] * ChartEditorState.GRID_SIZE * curZoom;
+		var noteY:Float = Conductor.getStep(note.strumTime) * ChartEditorState.GRID_SIZE * curZoom;
 		noteY = Math.max(noteY, -150);
 		note.y = noteY + (ChartEditorState.GRID_SIZE/2 - note.height/2);
 		note.chartY = noteY;
@@ -1044,7 +1046,7 @@ class ModchartEditorState extends MusicBeatState
 						while(noteSecRow + 1 < cachedSectionRow.length && cachedSectionRow[noteSecRow + 1] <= row)
 							noteSecRow++;
 
-						note.setStrumTime(Math.max(-5000, note.strumTime + (diff * cachedSectionCrochets[noteSecRow] / 4) / ChartEditorState.GRID_SIZE / curZoom));
+						note.setStrumTime(Math.max(-5000, Conductor.stepToSeconds(Conductor.getStep(note.strumTime) + diff / ChartEditorState.GRID_SIZE / curZoom)));
 						positionNoteYOnTime(note, noteSecRow);
 						note.updateEventText();
 					}
@@ -1104,9 +1106,9 @@ class ModchartEditorState extends MusicBeatState
 						var valueStr:String = (ui.valueStepper != null) ? Std.string(ui.valueStepper.value) : "";
 						var easeStr:String = (ui.easeInput != null) ? ui.easeInput.text : "";
 						var playerStr:String = (ui.playerStepper != null) ? Std.string(ui.playerStepper.value) : "";
-						var combined:String = action + "," + modifier + "," + timeStr + "," + valueStr + "," + easeStr + "," + playerStr + ",-1";
 
-						var evData:Array<Dynamic> = [strumTime, [["Modchart Event", combined, ""]]];
+						var evData:Array<Dynamic> = [strumTime, [["Modchart Event", action, modifier, timeStr, valueStr, easeStr, playerStr]]];
+
 						eventAdded = createEvent(evData);
 						for (num in sectionFirstEventID...events.length){
 							var event = events[num];       
@@ -1381,10 +1383,9 @@ class ModchartEditorState extends MusicBeatState
 			if(myEvent != null){
 				var eventName:String = (myEvent[0] != null) ? myEvent[0] : '';
 				if (eventName == "Modchart Event") {
-					var combined:String = (myEvent[1] != null) ? myEvent[1] : "";
-					if (combined != "") {
-						var parts:Array<String> = combined.split(",");
-						while (parts.length < 7) parts.push("");
+					var parts:Array<String> = myEvent.slice(1);
+					if(parts.length > 0 && parts[0] != ""){
+						while (parts.length < 6) parts.push("");
 						if (ui.actionsDropdown != null) {
 							ui.actionsDropdown.selectedLabel = parts[0];
 						}
@@ -1538,12 +1539,6 @@ class ModchartEditorState extends MusicBeatState
 	
 	override function sectionHit()
 	{
-		if (PlayState.SONG.notes[curSection] != null)
-		{
-			if (PlayState.SONG.notes[curSection].changeBPM){
-				Conductor.bpm = PlayState.SONG.notes[curSection].bpm;
-			}
-		}
 		super.sectionHit();
 	}
 
@@ -1603,6 +1598,7 @@ class ModchartEditorState extends MusicBeatState
 		noteKillOffset = Math.max(Conductor.stepCrochet, 350 / songSpeed * playbackRate);
 
 		var songData = PlayState.SONG;
+		Conductor.mapBPMChanges(songData);
 		Conductor.bpm = songData.bpm;
 
 		updateJsonData();
@@ -2081,16 +2077,13 @@ class ModchartEditorState extends MusicBeatState
 			for (i in 0...songEvent[1].length){
 				var evName:String = songEvent[1][i][0];
 				if(evName == "Modchart Event"){
-					var value1:String = songEvent[1][i][1];
-					if(value1 == null) continue;
-					var info = value1.split(',');
+					var info:Array<String> = ChartEventParams.normalize(ChartEventParams.get(evName), songEvent[1][i]);
 					final daBeat:Float = Conductor.getBeat(songEvent[0] + ClientPrefs.data.noteOffset);
-					var ease = FlxEase.linear;
-					if(info[4] != null) ease = LuaUtils.getTweenEaseByString(info[4]);
+					var ease = LuaUtils.getTweenEaseByString(info[4]);
 
 					switch(info[0]){
-						case "Ease": modManager.ease(info[1], daBeat, Std.parseFloat(info[2]), Std.parseFloat(info[3]), ease, Std.parseInt(info[5]), Std.parseInt(info[6]));
-						case "Set": modManager.set(info[1], daBeat, Std.parseFloat(info[3]), Std.parseInt(info[5]), Std.parseInt(info[6]));
+						case "Ease": modManager.ease(info[1], daBeat, Std.parseFloat(info[2]), Std.parseFloat(info[3]), ease, Std.parseInt(info[5]));
+						case "Set": modManager.set(info[1], daBeat, Std.parseFloat(info[3]), Std.parseInt(info[5]));
 					}
 				}
 			}

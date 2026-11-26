@@ -5,6 +5,8 @@ import funkin.data.Highscore;
 import funkin.data.StageData;
 import funkin.data.WeekData;
 import funkin.data.Song;
+import funkin.backend.ChartEventParams;
+import funkin.backend.ChartEventParams.ChartEventParam;
 import funkin.data.Section;
 import funkin.game.Rating;
 import lime.app.Application;
@@ -18,6 +20,7 @@ import flixel.util.FlxSort;
 import flixel.util.FlxStringUtil;
 import flixel.util.FlxSave;
 import flixel.input.keyboard.FlxKey;
+import flixel.group.FlxSpriteContainer;
 import openfl.events.KeyboardEvent;
 
 import funkin.game.cutscenes.DialogueBoxPsych;
@@ -174,6 +177,14 @@ class PlayState extends MusicBeatState
 
 	public var camHitEnabled:Bool = true;
 	public var camHitTarget:String = 'gf';
+	public var camTargetIndex:Int = 1;
+	var camLastNonGfTarget:Int = 1;
+	var camFollowExtra:Character = null;
+	var camTargetEvents:Array<{time:Float, target:Int, ofsX:Float, ofsY:Float}> = [];
+	public var camEventOfsX:Float = 0;
+	public var camEventOfsY:Float = 0;
+	var camTweenOfs:FlxPoint = new FlxPoint();
+	var camOfsTween:FlxTween = null;
 	public var camHitForcedX:Bool = false;
 	public var camHitForcedY:Bool = false;
 	public var camHitCurrentXTarget:String = 'gf';
@@ -192,6 +203,8 @@ class PlayState extends MusicBeatState
 
 	var camHitLastMoveX:Float = 0;
 	var camHitLastMoveY:Float = 0;
+	var camSmoothMoveX:Float = 0;
+	var camSmoothMoveY:Float = 0;
 
 	private static var prevCamFollow:FlxObject;
 
@@ -203,6 +216,10 @@ class PlayState extends MusicBeatState
 
 	public var grpNoteSplashes:FlxTypedGroup<NoteSplash>;
 	public var grpSustainSplashes:FlxTypedGroup<SustainSplash>;
+
+	public var lyricsGroup:FlxSpriteContainer;
+	var subText:FlxText;
+	var subTextBorder:FlxSprite;
 
 	public var camZooming:Bool = false;
 	public var camZoomingMult:Float = 1;
@@ -808,6 +825,23 @@ class PlayState extends MusicBeatState
 		if(ClientPrefs.data.downScroll)
 			botplayTxt.y = timeBar.y - 78;
 
+		lyricsGroup = new FlxSpriteContainer();
+		uiGroup.add(lyricsGroup);
+		lyricsGroup.scrollFactor.set();
+		lyricsGroup.cameras = [camOther];
+
+		subTextBorder = new FlxSprite(0, 0).makeGraphic(1, 1, FlxColor.BLACK);
+		subTextBorder.alpha = 0.5;
+		lyricsGroup.add(subTextBorder);
+
+		subText = new FlxText(0, 0, 0, "", 32);
+		subText.alignment = CENTER;
+		subText.font = Paths.font('vcr.ttf');
+		lyricsGroup.add(subText);
+
+		lyricsGroup.screenCenter(X);
+		lyricsGroup.visible = false;
+
 		uiGroup.cameras = [camHUD];
 		noteGroup.cameras = [camHUD];
 		if(ClientPrefs.data.ratingCam == "HUD" || ClientPrefs.data.ratingCam == "Bellow Note")
@@ -1128,6 +1162,7 @@ class PlayState extends MusicBeatState
 		}
 		#end
 
+		updateBPMFromMap();
 		if (camHitEnabled && !isCameraOnForcedPos) {
 			updateNoteHitCam();
 		}
@@ -1141,6 +1176,7 @@ class PlayState extends MusicBeatState
 	}
 
 	override function destroy() {
+		if (camOfsTween != null) camOfsTween.cancel();
 		#if LUA_ALLOWED
 		for (lua in luaArray){
 			lua.call('onDestroy', []);
@@ -1287,6 +1323,7 @@ class PlayState extends MusicBeatState
 		// NEW SHIT
 		noteData = songData.notes;
 
+		ChartEventParams.clearCache();
 		var file:String = Paths.json(songName + '/events');
 		#if MODS_ALLOWED
 		if (FileSystem.exists(Paths.modsJson(songName + '/events')) || FileSystem.exists(file))
@@ -1409,6 +1446,7 @@ class PlayState extends MusicBeatState
 				makeEvent(event, i);
 
 		unspawnNotes.sort(CoolUtil.sortByTime);
+		camTargetEvents.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		generatedMusic = true;
 	}
 
@@ -1674,12 +1712,34 @@ class PlayState extends MusicBeatState
 
 	function makeEvent(event:Array<Dynamic>, i:Int)
 	{
+		var data:Array<Dynamic> = event[1][i];
+		var definition:Array<ChartEventParam> = ChartEventParams.get(data[0]);
 		var subEvent:EventNote = {
 			strumTime: event[0] + ClientPrefs.data.noteOffset,
-			event: event[1][i][0],
-			value1: event[1][i][1],
-			value2: event[1][i][2]
+			event: data[0],
+			value1: null,
+			value2: null,
+			params: null
 		};
+
+		if (definition != null)
+		{
+			var normalized:Array<String> = ChartEventParams.normalize(definition, data);
+			subEvent.params = [for (n => v in normalized) ChartEventParams.convert(definition[n], v)];
+			var legacy:Array<String> = ChartEventParams.toLegacyValues(subEvent.params, subEvent.event);
+			subEvent.value1 = legacy[0];
+			subEvent.value2 = legacy[1];
+		}
+		else
+		{
+			var legacy:Array<String> = ChartEventParams.legacyValuesOf(data, subEvent.event);
+			subEvent.value1 = legacy[0];
+			subEvent.value2 = legacy[1];
+		}
+
+		if (subEvent.event == 'Camera Focus' && subEvent.params != null)
+			camTargetEvents.push({time: subEvent.strumTime, target: subEvent.params[0], ofsX: subEvent.params[5], ofsY: subEvent.params[6]});
+
 		eventNotes.push(subEvent);
 		eventPushed(subEvent);
 		callOnScripts('onEventPushed', [subEvent.event, subEvent.value1 != null ? subEvent.value1 : '', subEvent.value2 != null ? subEvent.value2 : '', subEvent.strumTime]);
@@ -1700,34 +1760,22 @@ class PlayState extends MusicBeatState
 	function eventPushedUnique(event:EventNote) {
 		switch(event.event) {
 			case "Change Character":
-				var charType:Int = 0;
-				switch(event.value1.toLowerCase()) {
-					case 'gf' | 'girlfriend':
-						charType = 2;
-					case 'dad' | 'opponent':
-						charType = 1;
-					default:
-						var val1:Int = Std.parseInt(event.value1);
-						if(Math.isNaN(val1)) val1 = 0;
-						charType = val1;
-				}
-
-				var newCharacter:String = event.value2;
-				addCharacterToList(newCharacter, charType);
+				var charType:Int = event.params[0];
+				addCharacterToList(event.params[1], charType);
 
 			case 'Play Sound':
-				Paths.sound(event.value1); //Precache sound
+				Paths.sound(event.params[0]);
 
 			case "Modchart Event":
-				var info = event.value1.split(',');
+				var info:Array<Dynamic> = event.params;
+				var action:String = info[0];
 				final daBeat:Float = Conductor.getBeat(event.strumTime);
-				var ease = FlxEase.linear;
-				if(info[4] != null) ease = LuaUtils.getTweenEaseByString(info[4]);
-				switch(info[0]){
-					case "Ease": 
-						modManagerEvArray.push(function(){ modManager.ease(info[1], daBeat, Std.parseFloat(info[2]), Std.parseFloat(info[3]), ease, Std.parseInt(info[5]), Std.parseInt(info[6])); });
-					case "Set": 
-						modManagerEvArray.push(function(){ modManager.set(info[1], daBeat, Std.parseFloat(info[3]), Std.parseInt(info[5]), Std.parseInt(info[6])); });
+				var ease = LuaUtils.getTweenEaseByString(info[4]);
+				switch(action){
+					case "Ease":
+						modManagerEvArray.push(function(){ modManager.ease(info[1], daBeat, info[2], info[3], ease, info[5]); });
+					case "Set":
+						modManagerEvArray.push(function(){ modManager.set(info[1], daBeat, info[3], info[5]); });
 				}
 		}
 		stagesFunc(function(stage:BaseStage) stage.eventPushedUnique(event));
@@ -1761,44 +1809,103 @@ class PlayState extends MusicBeatState
 			if(eventNotes[0].value2 != null)
 				value2 = eventNotes[0].value2;
 
-			triggerEvent(eventNotes[0].event, value1, value2, leStrumTime);
+			if(eventNotes[0].params != null)
+				triggerChartEvent(eventNotes[0].event, eventNotes[0].params, leStrumTime);
+			else
+				triggerEvent(eventNotes[0].event, value1, value2, leStrumTime);
 			eventNotes.shift();
 		}
 	}
 
 	public function triggerEvent(eventName:String, value1:String, value2:String, strumTime:Float) {
+		var definition:Array<ChartEventParam> = ChartEventParams.get(eventName);
+		if(definition != null){
+			var raw:Array<Dynamic> = [eventName, value1, value2];
+			var normalized:Array<String> = ChartEventParams.normalize(definition, raw, true);
+			triggerChartEvent(eventName, [for (n => v in normalized) ChartEventParams.convert(definition[n], v)], strumTime);
+			return;
+		}
+
 		var flValue1:Null<Float> = Std.parseFloat(value1);
 		var flValue2:Null<Float> = Std.parseFloat(value2);
 		if(Math.isNaN(flValue1)) flValue1 = null;
 		if(Math.isNaN(flValue2)) flValue2 = null;
 
-		function resolveExtraIndex(key:String):Int {
-			if(key.startsWith('extra')) {
-				var idx:Int = Std.parseInt(key.substr(5));
-				if(!Math.isNaN(idx) && idx >= 0) return idx;
-			}
-			return -1;
+		stagesFunc(function(stage:BaseStage) stage.eventCalled(eventName, value1, value2, flValue1, flValue2, strumTime));
+		callOnScripts('onEvent', [eventName, value1, value2, strumTime]);
+		stagesFunc(function(stage:BaseStage) stage.chartEventCalled(eventName, [value1, value2], strumTime));
+		callOnScripts('onChartEvent', [eventName, [value1, value2], strumTime]);
+	}
+
+	function resolveEventChar(index:Int):Character
+	{
+		switch(index) {
+			case 0: return dad;
+			case 1: return boyfriend;
+			case 2: return gf;
+			default:
+				var extraIndex:Int = index - 3;
+				if(extraIndex >= 0 && extraIndex < extraCharacters.length)
+					return extraCharacters[extraIndex];
 		}
+		return dad;
+	}
+
+	public function triggerChartEvent(eventName:String, params:Array<Dynamic>, strumTime:Float)
+	{
+		var legacy:Array<String> = ChartEventParams.toLegacyValues(params, eventName);
+		var flValue1:Null<Float> = Std.parseFloat(legacy[0]);
+		var flValue2:Null<Float> = Std.parseFloat(legacy[1]);
+		if(Math.isNaN(flValue1)) flValue1 = null;
+		if(Math.isNaN(flValue2)) flValue2 = null;
 
 		switch(eventName) {
+			case "Lyrics":
+				if (params[0] == '') {
+					lyricsGroup.visible = false;
+				} else {
+					lyricsGroup.visible = true;
+
+					subText.text = params[0];
+					subText.size = params[2];
+					subText.color = FlxColor.fromString('#${params[3]}');
+
+					subTextBorder.makeGraphic(Std.int(Math.max(1, subText.width + 5 * 2)), Std.int(Math.max(1, subText.height + 5 * 2)), FlxColor.fromString('#${params[4]}'));
+					subTextBorder.alpha = params[1];
+
+					subTextBorder.updateHitbox();
+					subText.updateHitbox();
+
+					subTextBorder.y = ClientPrefs.data.downScroll ? (scoreTxt.y + 35) : (healthBar.y - 110);
+					subText.y = ClientPrefs.data.downScroll ? (scoreTxt.y + 35) : (healthBar.y - 110);
+
+					subText.screenCenter(X);
+					subTextBorder.screenCenter(X);
+
+					subText.x += subText.width/2;
+					subTextBorder.x += subTextBorder.width/2;
+				}
+
 			case "HScript Call":
+				var funcName:String = params[0];
+				var rawArgs:String = params[1];
 				var args:Array<Dynamic> = [];
-				if(value2 != null && value2 != '') {
-					args = value2.split(',');
+				if(rawArgs != null && rawArgs != '') {
+					args = rawArgs.split(',');
 				}
 				try {
 					for (hscript in hscriptArray) {
-						hscript.call(value1, args);
+						hscript.call(funcName, args);
 
-						if (hscript.variables.exists(value1)) {
-							var func = hscript.variables.get(value1);
+						if (hscript.variables.exists(funcName)) {
+							var func = hscript.variables.get(funcName);
 							if (func != null && Reflect.isFunction(func))
 								Reflect.callMethod(null, func, args);
 						}
 					}
 
-					if (FunkinScript.staticVariables.exists(value1)) {
-						var func = FunkinScript.staticVariables.get(value1);
+					if (FunkinScript.staticVariables.exists(funcName)) {
+						var func = FunkinScript.staticVariables.get(funcName);
 						if (func != null && Reflect.isFunction(func))
 							Reflect.callMethod(null, func, args);
 					}
@@ -1806,259 +1913,146 @@ class PlayState extends MusicBeatState
 					addTextToDebug('ERROR on HScript Call event: ${e.toString()}', FlxColor.RED, false);
 					Log.error('HScript Call event: ${e.toString().split(": ").slice(1).join(": ")}');
 				}
-			/*case 'Change Mania':
-				var parsed = Std.parseInt(value1);
-				if (Math.isNaN(parsed)) {
-					Log.error('Change Mania event: value1 not a number => "' + value1 + '"');
-					return;
-				}
 
-				var newMania:Int = parsed - 1;
-
-				if (ExtraKeysHandler.instance != null && ExtraKeysHandler.instance.data != null) {
-					var minMania = ExtraKeysHandler.instance.data.minKeys - 1;
-					var maxMania = ExtraKeysHandler.instance.data.maxKeys - 1;
-					if (newMania < minMania) newMania = minMania;
-					if (newMania > maxMania) newMania = maxMania;
-				}
-
-				changeMania(newMania);
-				return;*/
 			case 'Hey!':
-				var doCheer:Bool = false;
-				var doBf:Bool = false;
-				var extraIdx:Int = -1;
+				var who:String = cast(params[0], String).toLowerCase();
+				var duration:Float = params[1];
+				if(duration <= 0) duration = 0.6;
 
-				var key:String = value1 != null ? value1.toLowerCase().trim() : '';
-				switch(key) {
-					case 'dad' | 'opponent' | '0':
-						doCheer = true;
-					case 'bf' | 'boyfriend' | '1':
-						doBf = true;
-					case 'gf' | 'girlfriend' | '2':
-						doCheer = true;
-					case '':
-						doCheer = true;
-						doBf = true;
-					default:
-						var idx:Int = resolveExtraIndex(key);
-						if(idx >= 0) extraIdx = idx;
-						else { doCheer = true; doBf = true; }
-				}
-
-				if(flValue2 == null || flValue2 <= 0) flValue2 = 0.6;
-
-				if(doCheer){
-					if(dad.curCharacter.startsWith('gf')){ //Tutorial GF is actually Dad! The GF is an imposter!! ding ding ding ding ding ding ding, dindinding, end my suffering
+				if(who != 'bf'){
+					if(dad.curCharacter.startsWith('gf')){
 						dad.playAnim('cheer', true);
 						dad.specialAnim = true;
-						dad.heyTimer = flValue2;
+						dad.heyTimer = duration;
 					} else if (gf != null) {
 						gf.playAnim('cheer', true);
 						gf.specialAnim = true;
-						gf.heyTimer = flValue2;
+						gf.heyTimer = duration;
 					}
 				}
-				if(doBf) {
+				if(who != 'gf') {
 					boyfriend.playAnim('hey', true);
 					boyfriend.specialAnim = true;
-					boyfriend.heyTimer = flValue2;
+					boyfriend.heyTimer = duration;
 				}
-				if(extraIdx >= 0 && extraIdx < extraCharacters.length) {
-					var extraChar:Character = extraCharacters[extraIdx];
-					if(extraChar != null) {
-						extraChar.playAnim('cheer', true);
-						extraChar.specialAnim = true;
-						extraChar.heyTimer = flValue2;
-					}
-				}
+
 			case 'Camera Zoom':
 				FlxTween.cancelTweensOf(FlxG.camera, ['zoom']);
-				
-				var val1:Float = Std.parseFloat(value1);
-				if (Math.isNaN(val1)) val1 = 1;
-				
-				var targetZoom = val1;
-				if (value2 != '')
+				var targetZoom:Float = params[0];
+				var duration:Float = params[1];
+				if(duration >= 0)
 				{
-					var split = value2.split(',');
-					var duration:Float = 0;
-					var leEase:String = 'linear';
-					if (split[0] != null) duration = Std.parseFloat(split[0].trim());
-					if (split[1] != null) leEase = split[1].trim();
-					if (Math.isNaN(duration)) duration = 0;
-					if (duration > 0) FlxTween.tween(camGame, {zoom: targetZoom}, duration, {ease: LuaUtils.getTweenEaseByString(leEase)});
+					if(duration > 0) FlxTween.tween(camGame, {zoom: targetZoom}, duration, {ease: LuaUtils.getTweenEaseByString(params[2])});
 					else camGame.zoom = targetZoom;
 				}
 				defaultCamZoom = targetZoom;
 
 			case 'Set GF Speed':
-				if(flValue1 == null || flValue1 < 1) flValue1 = 1;
-				gfSpeed = Math.round(flValue1);
+				var speed:Int = params[0];
+				if(speed < 1) speed = 1;
+				gfSpeed = speed;
 
 			case 'Add Camera Zoom':
 				if(ClientPrefs.data.camZooms && FlxG.camera.zoom < 1.35) {
-					if(flValue1 == null) flValue1 = 0.015;
-					if(flValue2 == null) flValue2 = 0.03;
-
-					FlxG.camera.zoom += flValue1;
-					camHUD.zoom += flValue2;
+					var camAdd:Float = params[0];
+					var hudAdd:Float = params[1];
+					FlxG.camera.zoom += camAdd;
+					camHUD.zoom += hudAdd;
 				}
 
 			case 'Play Animation':
-				var char:Character = dad;
-				var key2:String = value2.toLowerCase().trim();
-				switch(key2) {
-					case 'dad' | 'opponent':
-						char = dad;
-					case 'bf' | 'boyfriend':
-						char = boyfriend;
-					case 'gf' | 'girlfriend':
-						char = gf;
-					default:
-						var extraIdx:Int = resolveExtraIndex(key2);
-						if(extraIdx >= 0 && extraIdx < extraCharacters.length) {
-							char = extraCharacters[extraIdx];
-						} else {
-							if(flValue2 == null) flValue2 = 0;
-							var idx:Int = Math.round(flValue2);
-							switch(idx) {
-								case 0: char = dad;
-								case 1: char = boyfriend;
-								case 2: char = gf;
-								default:
-									var extraIndex:Int = idx - 3;
-									if(extraIndex >= 0 && extraIndex < extraCharacters.length)
-										char = extraCharacters[extraIndex];
-							}
-						}
-				}
-
+				var char:Character = resolveEventChar(params[1]);
 				if (char != null){
-					char.playAnim(value1, true);
+					char.playAnim(params[0], true);
 					char.specialAnim = true;
 				}
+
+			case 'Camera Focus':
+				var targetIndex:Int = params[0];
+				var tweenMove:Bool = params[1];
+				var tweenSteps:Float = params[2];
+				var easeBase:String = params[3];
+				var easeType:String = params[4];
+				var easeName:String = easeBase == 'linear' ? 'linear' : easeBase + easeType;
+				var offX:Float = params[5];
+				var offY:Float = params[6];
+				setCameraTarget(targetIndex, tweenMove, tweenSteps, easeName, offX, offY);
 
 			case 'Camera Follow Pos':
 				if(camFollow != null)
 				{
 					isCameraOnForcedPos = false;
-					if(flValue1 != null || flValue2 != null)
+					var posX:Float = Std.parseFloat(params[0]);
+					var posY:Float = Std.parseFloat(params[1]);
+					if(!Math.isNaN(posX) || !Math.isNaN(posY))
 					{
 						isCameraOnForcedPos = true;
-						if(flValue1 == null) flValue1 = 0;
-						if(flValue2 == null) flValue2 = 0;
-						camFollow.x = flValue1;
-						camFollow.y = flValue2;
+						camFollow.x = Math.isNaN(posX) ? 0 : posX;
+						camFollow.y = Math.isNaN(posY) ? 0 : posY;
 					}
 				}
 
 			case 'Alt Idle Animation':
-				var char:Character = dad;
-				var key1:String = value1.toLowerCase().trim();
-				switch(key1) {
-					case 'gf' | 'girlfriend':
-						char = gf;
-					case 'boyfriend' | 'bf':
-						char = boyfriend;
-					case 'dad' | 'opponent':
-						char = dad;
-					default:
-						var extraIdx:Int = resolveExtraIndex(key1);
-						if(extraIdx >= 0 && extraIdx < extraCharacters.length) {
-							char = extraCharacters[extraIdx];
-						} else {
-							var val:Int = Std.parseInt(value1);
-							if(Math.isNaN(val)) val = 0;
-
-							switch(val) {
-								case 0: char = dad;
-								case 1: char = boyfriend;
-								case 2: char = gf;
-								default:
-									var extraIndex:Int = val - 3;
-									if(extraIndex >= 0 && extraIndex < extraCharacters.length)
-										char = extraCharacters[extraIndex];
-							}
-						}
-				}
-
+				var char:Character = resolveEventChar(params[0]);
 				if (char != null)
 				{
-					char.idleSuffix = value2;
+					char.idleSuffix = params[1];
 					char.recalculateDanceIdle();
 				}
 
 			case 'Screen Shake':
-				var valuesArray:Array<String> = [value1, value2];
 				var targetsArray:Array<FlxCamera> = [camGame, camHUD];
 				for (i in 0...targetsArray.length) {
-					var split:Array<String> = valuesArray[i].split(',');
-					var duration:Float = 0;
-					var intensity:Float = 0;
-					if(split[0] != null) duration = Std.parseFloat(split[0].trim());
-					if(split[1] != null) intensity = Std.parseFloat(split[1].trim());
-					if(Math.isNaN(duration)) duration = 0;
-					if(Math.isNaN(intensity)) intensity = 0;
-
+					var duration:Float = params[i * 2];
+					var intensity:Float = params[i * 2 + 1];
 					if(duration > 0 && intensity != 0) {
 						targetsArray[i].shake(intensity, duration);
 					}
 				}
 
-
 			case 'Change Character':
-				var charType:Int = 1;
-				var key0:String = value1.toLowerCase().trim();
-				switch(key0) {
-					case 'dad' | 'opponent':
-						charType = 0;
-					case 'bf' | 'boyfriend':
-						charType = 1;
-					case 'gf' | 'girlfriend':
-						charType = 2;
-					default:
-						var extraIdx:Int = resolveExtraIndex(key0);
-						if(extraIdx >= 0) {
-							charType = 3 + extraIdx;
-						} else {
-							var parsed:Int = Std.parseInt(value1);
-							charType = Math.isNaN(parsed) ? 1 : parsed;
-						}
-				}
-				changeCharacter(value2, charType);
+				var charType:Int = params[0];
+				changeCharacter(params[1], charType);
 
 			case 'Change Scroll Speed':
 				if (songSpeedType != "constant")
 				{
-					if(flValue1 == null) flValue1 = 1;
-					if(flValue2 == null) flValue2 = 0;
+					var mult:Float = params[0];
+					var duration:Float = params[1];
+					var speedEaseBase:String = params[2];
+					var speedEaseType:String = params[3];
+					var speedEaseName:String = speedEaseBase == 'linear' ? 'linear' : speedEaseBase + speedEaseType;
 
-					var newValue:Float = SONG.speed * ClientPrefs.getGameplaySetting('scrollspeed') * flValue1;
-					if(flValue2 <= 0.01)
+					var newValue:Float = SONG.speed * ClientPrefs.getGameplaySetting('scrollspeed') * mult;
+					if(songSpeedTween != null)
+					{
+						songSpeedTween.cancel();
+						songSpeedTween = null;
+					}
+
+					if(duration <= 0.01)
 						songSpeed = newValue;
 					else
-						if(songSpeedTween != null)
-						{
-							songSpeedTween.cancel();
-							songSpeedTween = null;
-						}
-						songSpeedTween = FlxTween.tween(this, {songSpeed: newValue}, flValue2 / playbackRate, {ease: FlxEase.linear, onComplete:
+					{
+						songSpeedTween = FlxTween.tween(this, {songSpeed: newValue}, duration / playbackRate, {ease: LuaUtils.getTweenEaseByString(speedEaseName), onComplete:
 							function (twn:FlxTween)
 							{
 								songSpeedTween = null;
 							}
 						});
+					}
 				}
 
 			case 'Set Property':
+				var variable:String = params[0];
+				var newVal:String = params[1];
 				try
 				{
-					var split:Array<String> = value1.split('.');
+					var split:Array<String> = variable.split('.');
 					if(split.length > 1) {
-						LuaUtils.setVarInArray(LuaUtils.getPropertyLoop(split), split[split.length-1], value2);
+						LuaUtils.setVarInArray(LuaUtils.getPropertyLoop(split), split[split.length-1], newVal);
 					} else {
-						LuaUtils.setVarInArray(this, value1, value2);
+						LuaUtils.setVarInArray(this, variable, newVal);
 					}
 				}
 				catch(e:Dynamic)
@@ -2073,18 +2067,18 @@ class PlayState extends MusicBeatState
 				}
 
 			case 'Play Sound':
-				if(flValue2 == null) flValue2 = 1;
-				FlxG.sound.play(Paths.sound(value1), flValue2);
-		
+				var volume:Float = params[1];
+				FlxG.sound.play(Paths.sound(params[0]), volume);
+
 			case 'Focus Camera':
-				// value1 format: posX[,posY[,ofsX[,ofsY]]]
-				// pos can be: bf, boyfriend, gf, dad, both, bfgf, dadgf, any number for absolute
-				if (value1 != null && value1.trim() != '') {
-					var parts = value1.split(',');
-					var posX = parts[0];
-					var posY = (parts.length > 1) ? parts[1] : '';
-					var offX = (parts.length > 2) ? parts[2] : '';
-					var offY = (parts.length > 3) ? parts[3] : '';
+				var posXRaw:String = cast(params[0], String).trim();
+				var posYRaw:String = cast(params[1], String).trim();
+				var offX:Float = params[2];
+				var offY:Float = params[3];
+
+				if (posXRaw != '' || posYRaw != '' || offX != 0 || offY != 0) {
+					var posX:String = posXRaw;
+					var posY:String = posYRaw;
 
 					if (posX == 'bfgf') { posX = 'both'; camHitBothStyle = 1; }
 					else if (posX == 'dadgf') { posX = 'both'; camHitBothStyle = 2; }
@@ -2095,7 +2089,6 @@ class PlayState extends MusicBeatState
 							camHitCurrentXTarget = lower;
 							camHitForcedX = true;
 						} else {
-							// numeric absolute X
 							var nx = Std.parseFloat(posX);
 							if (!Math.isNaN(nx)) {
 								camFollow.x = nx;
@@ -2120,10 +2113,8 @@ class PlayState extends MusicBeatState
 						}
 					} else camHitForcedY = false;
 
-					if (offX != null && offX != '') camHitXExtra = Std.parseFloat(offX);
-					else camHitXExtra = 0;
-					if (offY != null && offY != '') camHitYExtra = Std.parseFloat(offY);
-					else camHitYExtra = 0;
+					camHitXExtra = offX;
+					camHitYExtra = offY;
 				} else {
 					camHitBothStyle = 0;
 					camHitForcedX = false;
@@ -2135,24 +2126,28 @@ class PlayState extends MusicBeatState
 				}
 
 			case 'Set Cam Ofs':
-				var who = value1 != null ? value1.toLowerCase().trim() : 'all';
-				var ofsParsed = (value2 != null && value2.trim() != '') ? Std.parseInt(value2) : 0;
-				if (value2 == '0') {
+				var who:String = cast(params[0], String).toLowerCase();
+				var ofsParsed:Int = params[1];
+				if (ofsParsed == 0) {
 					camHitLastMoveX = 0; camHitLastMoveY = 0;
 				}
 				switch (who) {
-					case 'bf' | 'boyfriend': camHitBfOfs = ofsParsed;
+					case 'bf': camHitBfOfs = ofsParsed;
 					case 'dad': camHitDadOfs = ofsParsed;
-					case 'gf' | 'girlfriend': camHitGfOfs = ofsParsed;
-					case 'all': 
+					case 'gf': camHitGfOfs = ofsParsed;
+					case 'all':
 						camHitBfOfs = ofsParsed;
 						camHitDadOfs = ofsParsed;
 						camHitGfOfs = ofsParsed;
 				}
 		}
 
-		stagesFunc(function(stage:BaseStage) stage.eventCalled(eventName, value1, value2, flValue1, flValue2, strumTime));
-		callOnScripts('onEvent', [eventName, value1, value2, strumTime]);
+		stagesFunc(function(stage:BaseStage) {
+			stage.chartEventCalled(eventName, params, strumTime);
+			stage.eventCalled(eventName, legacy[0], legacy[1], flValue1, flValue2, strumTime);
+		});
+		callOnScripts('onChartEvent', [eventName, params, strumTime]);
+		callOnScripts('onEvent', [eventName, legacy[0], legacy[1], strumTime]);
 	}
 
 	//// End | Exit | Death ////
@@ -2414,22 +2409,12 @@ class PlayState extends MusicBeatState
 	{
 		if (SONG.notes[curSection] != null)
 		{
-			if (generatedMusic && !endingSong && !isCameraOnForcedPos)
-				moveCameraSection();
-
 			if (camZooming && FlxG.camera.zoom < 1.35 && ClientPrefs.data.camZooms)
 			{
 				FlxG.camera.zoom += 0.015 * camZoomingMult;
 				camHUD.zoom += 0.03 * camZoomingMult;
 			}
 
-			if (SONG.notes[curSection].changeBPM)
-			{
-				Conductor.bpm = SONG.notes[curSection].bpm;
-				setOnScripts('curBpm', Conductor.bpm);
-				setOnScripts('crochet', Conductor.crochet);
-				setOnScripts('stepCrochet', Conductor.stepCrochet);
-			}
 			setOnScripts('mustHitSection', SONG.notes[curSection].mustHitSection);
 			setOnScripts('altAnim', SONG.notes[curSection].altAnim);
 			setOnScripts('gfSection', SONG.notes[curSection].gfSection);
@@ -4041,14 +4026,16 @@ class PlayState extends MusicBeatState
 
 	//// Camera ////
 
-	var camFollowTarget:String = 'dad'; // 'dad' | 'boyfriend' | 'gf'
+	public var camFollowTarget:String = 'dad'; // 'dad' | 'boyfriend' | 'gf' | 'extra'
 
-	inline function detectSectionTarget():String {
-		if (SONG.notes[curSection] != null) {
-			if (gf != null && (SONG.notes[curSection].gfSection || SONG.notes[curSection].focusGF)) return 'gf';
-			return (SONG.notes[curSection].mustHitSection != true) ? 'dad' : 'boyfriend';
-		}
-		return camHitTarget;
+	function updateBPMFromMap():Void {
+		var mapped:Float = Conductor.getBPMAtTime(Conductor.songPosition - ClientPrefs.data.noteOffset, SONG.bpm);
+		if (mapped == Conductor.bpm) return;
+
+		Conductor.bpm = mapped;
+		setOnScripts('curBpm', Conductor.bpm);
+		setOnScripts('crochet', Conductor.crochet);
+		setOnScripts('stepCrochet', Conductor.stepCrochet);
 	}
 
 	function snapCamToPos(x:Float = 0, y:Float = 0, lockPos:Bool = false):Void {
@@ -4108,8 +4095,7 @@ class PlayState extends MusicBeatState
 	}
 
 	function updateNoteHitCam():Void {
-		var sectionTarget = detectSectionTarget();
-		if(sectionTarget != camHitTarget) camHitTarget = sectionTarget;
+		camHitTarget = camFollowTarget;
 
 		var ofs:Int = 0;
 		switch(camHitTarget) {
@@ -4133,6 +4119,16 @@ class PlayState extends MusicBeatState
 			else if (StringTools.contains(anim, 'singRIGHT')) moveX = ofs;
 			else if (StringTools.contains(anim, 'singUP')) moveY = -ofs;
 			else if (StringTools.contains(anim, 'singDOWN')) moveY = ofs;
+		}
+
+		var tweening:Bool = camOfsTween != null && !inCutscene && !paused && !freezeCamera;
+		if (tweening) {
+			var t:Float = 1 - Math.exp(-FlxG.elapsed * FlxG.camera.followLerp);
+			camSmoothMoveX += (moveX - camSmoothMoveX) * t;
+			camSmoothMoveY += (moveY - camSmoothMoveY) * t;
+		} else {
+			camSmoothMoveX = moveX;
+			camSmoothMoveY = moveY;
 		}
 
 		updateCameraBase();
@@ -4167,41 +4163,106 @@ class PlayState extends MusicBeatState
 			}
 		}
 
-		camFollow.x = baseX + moveX + camHitXExtra;
-		camFollow.y = baseY + moveY + camHitYExtra;
+		camFollow.x = baseX + camSmoothMoveX + camHitXExtra + camEventOfsX + camTweenOfs.x;
+		camFollow.y = baseY + camSmoothMoveY + camHitYExtra + camEventOfsY + camTweenOfs.y;
+
+		if (camOfsTween != null && !inCutscene && !paused && !freezeCamera)
+			FlxG.camera.snapToTarget();
 
 		camHitLastMoveX = moveX;
 		camHitLastMoveY = moveY;
 	}
 
+	public function getCameraEventAt(time:Float):Dynamic {
+		var found:Dynamic = null;
+		for (event in camTargetEvents) {
+			if (event.time > time) break;
+			found = event;
+		}
+		return found;
+	}
+
+	public function getCameraTargetAt(time:Float):Int {
+		var event:Dynamic = getCameraEventAt(time);
+		return event != null ? event.target : 1;
+	}
+
 	public function moveCameraSection(?sec:Null<Int>):Void {
-		if(sec == null) sec = curSection;
-		if(sec < 0) sec = 0;
+		var event:Dynamic = getCameraEventAt(Math.max(Conductor.songPosition, 0) + Math.abs(ClientPrefs.data.noteOffset));
+		if (event == null)
+			setCameraTarget(1);
+		else
+			setCameraTarget(event.target, false, 0, 'linear', event.ofsX, event.ofsY);
+	}
 
-		if(SONG.notes[sec] == null) return;
+	public function setCameraTarget(index:Int, tween:Bool = false, tweenSteps:Float = 0, easeName:String = 'linear', ofsX:Float = 0, ofsY:Float = 0):Void {
+		var fromX:Float = FlxG.camera.scroll.x + FlxG.camera.width * 0.5;
+		var fromY:Float = FlxG.camera.scroll.y + FlxG.camera.height * 0.5;
 
-		if (gf != null && (SONG.notes[sec].gfSection || SONG.notes[sec].focusGF))
-		{
-			camFollowTarget = 'gf';
+		camEventOfsX = ofsX;
+		camEventOfsY = ofsY;
 
-			camFollow.setPosition(gf.getMidpoint().x, gf.getMidpoint().y);
-			camFollow.x += gf.cameraPosition[0] + girlfriendCameraOffset[0];
-			camFollow.y += gf.cameraPosition[1] + girlfriendCameraOffset[1];
-			camFollowBaseX = camFollow.x;
-			camFollowBaseY = camFollow.y;
+		if (camOfsTween != null) {
+			camOfsTween.cancel();
+			camOfsTween = null;
+		}
+		camTweenOfs.set(0, 0);
 
-			if(useGFZoom) currentUsedZoom = "gf";
-			else currentUsedZoom = "default";
+		if (index == 2 && gf == null) index = camLastNonGfTarget;
+		if (index > 2 && (index - 3 >= extraCharacters.length || extraCharacters[index - 3] == null)) index = 1;
 
-			tweenCamIn();
-			callOnScripts('onMoveCamera', ['gf']);
-			return;
+		var extra:Character = index > 2 ? extraCharacters[index - 3] : null;
+
+		if (index != 2) camLastNonGfTarget = index;
+		camTargetIndex = index;
+		camFollowExtra = extra;
+		camFollowTarget = switch(index) {
+			case 0: 'dad';
+			case 1: 'boyfriend';
+			case 2: 'gf';
+			default: 'extra';
 		}
 
-		var isDad:Bool = (SONG.notes[sec].mustHitSection != true);
-		camFollowTarget = isDad ? 'dad' : 'boyfriend';
+		if (isCameraOnForcedPos) return;
 
-		moveCamera(isDad);
+		switch(index) {
+			case 0:
+				moveCamera(true);
+			case 1:
+				moveCamera(false);
+			case 2:
+				camFollow.setPosition(gf.getMidpoint().x, gf.getMidpoint().y);
+				camFollow.x += gf.cameraPosition[0] + girlfriendCameraOffset[0];
+				camFollow.y += gf.cameraPosition[1] + girlfriendCameraOffset[1];
+				camFollowBaseX = camFollow.x;
+				camFollowBaseY = camFollow.y;
+
+				if(useGFZoom) currentUsedZoom = "gf";
+				else currentUsedZoom = "default";
+
+				tweenCamIn();
+			default:
+				var pos:FlxPoint = getCharacterCameraPos(extra);
+				camFollow.setPosition(pos.x, pos.y);
+				camFollowBaseX = camFollow.x;
+				camFollowBaseY = camFollow.y;
+				pos.put();
+
+				currentUsedZoom = "default";
+		}
+
+		if (tween && camHitEnabled) {
+			updateNoteHitCam();
+			if (tweenSteps > 0) {
+				camTweenOfs.set(fromX - camFollow.x, fromY - camFollow.y);
+				camOfsTween = FlxTween.tween(camTweenOfs, {x: 0, y: 0}, tweenSteps * Conductor.stepCrochet / 1000 / playbackRate, {
+					ease: LuaUtils.getTweenEaseByString(easeName),
+					onComplete: function(twn:FlxTween) { camOfsTween = null; }
+				});
+			}
+			else FlxG.camera.snapToTarget();
+		}
+
 		callOnScripts('onMoveCamera', [camFollowTarget]);
 	}
 
@@ -4256,6 +4317,14 @@ class PlayState extends MusicBeatState
 					- boyfriend.cameraPosition[0] + boyfriendCameraOffset[0];
 				camFollowBaseY = boyfriend.getMidpoint().y - 100
 					+ boyfriend.cameraPosition[1] + boyfriendCameraOffset[1];
+
+			case 'extra':
+				if (camFollowExtra != null) {
+					var extraPos:FlxPoint = getCharacterCameraPos(camFollowExtra);
+					camFollowBaseX = extraPos.x;
+					camFollowBaseY = extraPos.y;
+					extraPos.put();
+				}
 
 			case 'gf':
 				if (gf != null) {

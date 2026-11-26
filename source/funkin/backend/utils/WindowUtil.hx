@@ -96,7 +96,12 @@ class WindowUtil {
 	public static inline function getCenterWindowPoint():FlxPoint
 		return FlxPoint.get(Lib.application.window.x + (Lib.application.window.width / 2), Lib.application.window.y + (Lib.application.window.height / 2));
 
-	#if cpp
+	public static function redrawWindowHeader(){
+		FlxG.stage.window.borderless = true;
+		FlxG.stage.window.borderless = false;
+    }
+
+	#if (cpp && windows)
 	public static function obtainRAM():Int
 		return CppBackend.obtainRAM();
 
@@ -141,25 +146,16 @@ class WindowUtil {
 			CppBackend.setWindowTitleColor([-1, -1, -1, -1]);
 	}
 	
-	public static function redrawWindowHeader(){
-		FlxG.stage.window.borderless = true;
-		FlxG.stage.window.borderless = false;
-    }
-	
 	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK) {
-		#if (cpp && windows)
 		if(title != null && text != null) return CppBackend.makeMessageBox(title, text, icon, msgType);
 		else {
 			trace('Error: "title" or "text" parameter is null.');
 			return 0;
 		}
-		#end
 	}
 
 	public static function showConsole(){
-		#if (cpp && windows)
 		CppBackend.allocConsole();
-		#end
 	}
 
 	public static function isWine():Bool {
@@ -191,5 +187,28 @@ class WindowUtil {
 
 	public static function setDesktopIconsVisibility(visible:Bool)
 		CppBackend.hideDesktopIcons(visible);
+
+	#else
+
+	public static function obtainRAM():Int {return 0;}
+	public static function setColorTransparent(col:Int){}
+	public static function resetWindowTransparency(){}
+	public static function hasWindowsVersion(vers:String = "10"){return false;}
+	public static function setDarkMode(){}
+	public static function setLightMode(){}
+	public static function setWindowColorMode(isDarkMode:Bool = false, redrawHeader:Bool = false){}
+	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false){}
+	public static function setWindowTitleColor(color:Array<Int>){}
+	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK){return 0;}
+	public static function showConsole(){}
+	public static function isWine():Bool {return false;}
+	public static function isAdmin():Bool {return false;}
+	public static function screenShot(path:String){return "";}
+	public static function beep(freq:Int, duration:Int){}
+	public static function setWindowVisibility(visible:Bool){}
+	public static function setTaskbarVisibility(visible:Bool){}
+	public static function setWallpaper(path:String){}
+	public static function getWallpaper():String {return "";}
+	public static function setDesktopIconsVisibility(visible:Bool){}
 	#end
 }

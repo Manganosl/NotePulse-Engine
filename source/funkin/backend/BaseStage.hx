@@ -85,6 +85,7 @@ class BaseStage extends FlxBasic
 
 	// Events
 	public function eventCalled(eventName:String, value1:String, value2:String, flValue1:Null<Float>, flValue2:Null<Float>, strumTime:Float) {}
+	public function chartEventCalled(eventName:String, params:Array<Dynamic>, strumTime:Float) {}
 	public function eventPushed(event:EventNote) {}
 	public function eventPushedUnique(event:EventNote) {}
 

@@ -398,17 +398,17 @@ class ModSelectorState extends MusicBeatState {
 
 	function promptNewSong() {
 		openSubState(new BasePrompt(FlxG.width / 2, 300, "Enter new song name (No spaces)", function(state:BasePrompt) {
-			var input = new UIInputText(state.bg.x + 20, state.bg.y + 90, 250, "", 16);
+			var input = new UIInputText(state.panel.x + 20, state.panel.y + 90, 250, "", 16);
 			state.add(input);
 
-			state.add(new UIButton(state.bg.x + 20, input.y + 40, "Confirm", function() {
+			state.add(new UIButton(state.panel.x + 20, input.y + 40, "Confirm", function() {
 				var songName = input.text;
 				state.close();
 				openSubState(new BasePrompt(FlxG.width / 2, 300, "Enter new difficulty name (No spaces)", function(state2:BasePrompt) {
-					var input2 = new UIInputText(state2.bg.x + 20, state2.bg.y + 90, 250, "", 16);
+					var input2 = new UIInputText(state2.panel.x + 20, state2.panel.y + 90, 250, "", 16);
 					state2.add(input2);
 
-					state2.add(new UIButton(state2.bg.x + 20, input2.y + 40, "Confirm", function() {
+					state2.add(new UIButton(state2.panel.x + 20, input2.y + 40, "Confirm", function() {
 						saveLevel(makeBlankSong(songName), true, input2.text);
 						state2.close();
 						openSubState(new GoodBye());
@@ -420,10 +420,10 @@ class ModSelectorState extends MusicBeatState {
 
 	function promptNewDifficulty(song:SongMetadata, _) {
 		openSubState(new BasePrompt(FlxG.width / 2, 300, "Enter new difficulty name (No spaces)", function(state:BasePrompt) {
-			var input = new UIInputText(state.bg.x + 20, state.bg.y + 90, 250, "", 16);
+			var input = new UIInputText(state.panel.x + 20, state.panel.y + 90, 250, "", 16);
 			state.add(input);
 
-			state.add(new UIButton(state.bg.x + 20, input.y + 40, "Confirm", function() {
+			state.add(new UIButton(state.panel.x + 20, input.y + 40, "Confirm", function() {
 				saveLevel(makeBlankSong(song.songName), true, input.text);
 				state.close();
 				openSubState(new GoodBye());
@@ -487,10 +487,10 @@ class ModSelectorState extends MusicBeatState {
 	}
 
 	function openConfigPrompt(oldMod:String) {
-		openSubState(new BasePrompt(FlxG.width / 2, 600, 'Edit $currentMod Config File', function(state:BasePrompt) {
+		openSubState(new BasePrompt(FlxG.width / 2, 600, '', function(state:BasePrompt) {
 			var cfg = readModPackConfig();
-			var sx = state.bg.x + 20;
-			var sy = state.bg.y + 90;
+			var sx = state.panel.x + 20;
+			var sy = state.panel.y + 90;
 			var sp = 40;
 			var iw = 250;
 			var ts = 10;
@@ -537,7 +537,7 @@ class ModSelectorState extends MusicBeatState {
 			state.onClose = (_) -> {
 				Mods.currentLoadedMod = oldMod;
 			}
-		}));
+		}, null, null, 'Edit $currentMod Config File'));
 	}
 
 	function readModPackConfig() {

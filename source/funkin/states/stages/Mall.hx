@@ -48,17 +48,14 @@ class Mall extends BaseStage
 	override function countdownTick(count:Countdown, num:Int) everyoneDance();
 	override function beatHit() everyoneDance();
 
-	override function eventCalled(eventName:String, value1:String, value2:String, flValue1:Null<Float>, flValue2:Null<Float>, strumTime:Float)
-	{
-		switch(eventName)
-		{
+	override function chartEventCalled(eventName:String, params:Array<Dynamic>, strumTime:Float){
+		switch(eventName){
 			case "Hey!":
-				switch(value1.toLowerCase().trim()) {
-					case 'bf' | 'boyfriend' | '0':
-						return;
-				}
+				if(params[0] == 'BF') return;
+				var duration:Float = params[1];
+				if(duration <= 0) duration = 0.6;
 				bottomBoppers.animation.play('hey', true);
-				bottomBoppers.heyTimer = flValue2;
+				bottomBoppers.heyTimer = duration;
 		}
 	}
 

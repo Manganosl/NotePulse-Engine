@@ -1,6 +1,10 @@
 package funkin.states.editors.ui;
 
 import flixel.group.FlxSpriteContainer;
+import flixel.group.FlxSpriteGroup;
+import funkin.backend.ChartEventParams;
+import funkin.backend.ChartEventParams.ChartEventParam;
+import funkin.backend.ChartEventParams.ChartParamType;
 import flixel.util.FlxSave;
 import funkin.objects.Character;
 import funkin.backend.ExtraKeysHandler;
@@ -43,7 +47,6 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	public var sliderIsDragging:Bool = false;
 	public var sliderWasPlaying:Bool = false;
 
-	public var eventsBox:UIBox;
 	public var songPosSlider:UIVerticalSlider;
 	public var mainBox:UIBox;
 	public var mainBoxPosition:FlxPoint = FlxPoint.get(920, 40);
@@ -102,16 +105,11 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	public var noteSplashesInputText:UIInputText;
 
 	public var subdivisionsStepper:UINumericStepper;
-	public var modifierInput:UIInputText;
-	public var actionsDropdown:UIDropDownMenu;
-	public var timeStepper:UINumericStepper;
-	public var valueStepper:UINumericStepper;
-	public var easeInput:UIInputText;
-	public var playerStepper:UINumericStepper;
 
 	public var eventDropDown:UIDropDownMenu;
-	public var value1InputText:UIInputText;
-	public var value2InputText:UIInputText;
+	public var eventParamsGroup:FlxSpriteGroup;
+	public var eventParamValues:Array<String> = [];
+	var eventParamsY:Float = 95;
 	public var selectedEventText:FlxText;
 	public var eventDescriptionText:FlxText;
 
@@ -119,13 +117,8 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	public var strumTimeStepper:UINumericStepper;
 	public var noteTypeDropDown:UIDropDownMenu;
 
-	public var mustHitCheckBox:UICheckBox;
-	public var gfSectionCheckBox:UICheckBox;
 	public var altAnimSectionCheckBox:UICheckBox;
-	public var focusGFCheckBox:UICheckBox;
 
-	public var changeBpmCheckBox:UICheckBox;
-	public var changeBpmStepper:UINumericStepper;
 	public var beatsPerSecStepper:UINumericStepper;
 
     public function new(charter:ChartEditorState){
@@ -187,28 +180,47 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		for(box in characterBoxes) if(box.visible && FlxG.mouse.overlaps(box.bg, charter.camUI)) overlapsUI = true;
 		for(dropdown in characterDropdowns) if(FlxG.mouse.overlaps(dropdown.bg, FlxG.camera)) overlapsUI = true;
 		if(lanesGfDropDown != null && FlxG.mouse.overlaps(lanesGfDropDown.bg, FlxG.camera)) overlapsUI = true;
-
+		
+		if(!overlapsUI && mainBox.visible && !mainBox.isMinimized && mainBox.selectedTab != null)
+			overlapsUI = isMouseOverMembers(mainBox.selectedTab.menu, charter.camUI);
 		return overlapsUI;
+	}
+
+	function isMouseOverMembers(group:FlxSpriteGroup, cam:FlxCamera):Bool {
+		for(obj in group.members){
+			if(obj == null || !obj.exists || !obj.visible) continue;
+			var drop:UIDropDownMenu = Std.downcast(obj, UIDropDownMenu);
+			if(drop != null){
+				if(FlxG.mouse.overlaps(drop.bg, cam)) return true;
+				continue;
+			}
+			var sub:FlxSpriteGroup = Std.downcast(obj, FlxSpriteGroup);
+			if(sub != null){
+				if(isMouseOverMembers(sub, cam)) return true;
+			}
+			else if(FlxG.mouse.overlaps(obj, cam)) return true;
+		}
+		return false;
 	}
 	
 	function addSongTab()
 	{
 		var tab_group = mainBox.getTab('Song').menu;
 		var objX = 10;
-		var objY = 25;
+		var objY = 34;
 
 		songNameInputText = new UIInputText(objX, objY, 100, 'None', 8);
 		songNameInputText.onChange = function(old:String, cur:String) PlayState.SONG.song = cur;
 
-		allowVocalsCheckBox = new UICheckBox(objX, objY + 20, 'Allow Vocals', 80, function()
+		allowVocalsCheckBox = new UICheckBox(objX, objY + 24, 'Allow Vocals', 80, function()
 		{
 			PlayState.SONG.needsVoices = allowVocalsCheckBox.checked;
 			charter.loadMusic();
 		});
-		var reloadAudioButton:UIButton = new UIButton(objX + 120, objY, 'Reload Audio', function() charter.loadMusic(true), 80);
+		var reloadAudioButton:UIButton = new UIButton(objX + 130, objY, 'Reload Audio', function() charter.loadMusic(true), 80);
 
 		#if mac
-		var reloadJsonButton:UIButton = new UIButton(objX + 205, objY, 'Reload JSON', function()
+		var reloadJsonButton:UIButton = new UIButton(objX + 130, objY + 24, 'Reload JSON', function()
 		{
 			var cur = Paths.formatToSongPath(songNameInputText.text);
 			var curdiff = Highscore.formatSong(cur, PlayState.storyDifficulty);
@@ -242,14 +254,12 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		}, 80);
 		#end
 
-		objY += 65;
+		objY += 78;
 		//(x:Float = 0, y:Float = 0, step:Float = 1, defValue:Float = 0, min:Float = -999, max:Float = 999, decimals:Int = 0, ?wid:Int = 60, ?isPercent:Bool = false)
 		bpmStepper = new UINumericStepper(objX, objY, 1, 1, 1, 400, 3);
 		bpmStepper.onValueChange = function()
 		{
-			var oldTimes:Array<Float> = charter.cachedSectionTimes.copy();
 			PlayState.SONG.bpm = bpmStepper.value;
-			charter.adaptNotesToNewTimes(oldTimes);
 		};
 
 		scrollSpeedStepper = new UINumericStepper(objX + 90, objY, 0.1, 1, 0.1, 10, 2);
@@ -286,14 +296,17 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			remove(charter.mustHitIndicator); add(charter.mustHitIndicator);
 		};
 
-		audioOffsetStepper = new UINumericStepper(objX, objY + 40, 1, 0, -500, 500, 0);
+		audioOffsetStepper = new UINumericStepper(objX, objY + 36, 1, 0, -500, 500, 0);
 		audioOffsetStepper.onValueChange = function(){
 			Reflect.setField(PlayState.SONG, "offset", audioOffsetStepper.value);
 			Conductor.offset = audioOffsetStepper.value;
 			charter.updateWaveform();
 		};
 
-		tab_group.add(new FlxText(songNameInputText.x, songNameInputText.y - 15, 80, 'Song Name:'));
+		addLabel(tab_group, songNameInputText, 'Song Name:', 80);
+		addHeader(tab_group, objX, 4, 280, 'Song');
+		addHeader(tab_group, objX, 80, 280, 'Timing');
+		addHeader(tab_group, objX, 174, 280, 'Stage');
 		tab_group.add(songNameInputText);
 		tab_group.add(allowVocalsCheckBox);
 		tab_group.add(reloadAudioButton);
@@ -306,21 +319,21 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		//
 		
 		objY += 40;
-		stageDropDown = new UIDropDownMenu(objX, objY + 40, [''], function(id:Int, stage:String)
+		stageDropDown = new UIDropDownMenu(objX, objY + 52, [''], function(id:Int, stage:String)
 		{
 			PlayState.SONG.stage = stage;
 			StageData.loadDirectory(PlayState.SONG);
 		});
 		
-		tab_group.add(new FlxText(stepperMania.x, stepperMania.y - 15, 80, 'Mania:'));
-		tab_group.add(new FlxText(bpmStepper.x, bpmStepper.y - 15, 50, 'BPM:'));
-		tab_group.add(new FlxText(scrollSpeedStepper.x, scrollSpeedStepper.y - 15, 80, 'Scroll Speed:'));
-		tab_group.add(new FlxText(audioOffsetStepper.x, audioOffsetStepper.y - 15, 100, 'Audio Offset (ms):'));
+		addLabel(tab_group, stepperMania, 'Mania:', 80);
+		addLabel(tab_group, bpmStepper, 'BPM:', 50);
+		addLabel(tab_group, scrollSpeedStepper, 'Scroll Speed:', 80);
+		addLabel(tab_group, audioOffsetStepper, 'Audio Offset (ms):', 100);
 		tab_group.add(stepperMania);
 		tab_group.add(bpmStepper);
 		tab_group.add(scrollSpeedStepper);
 		tab_group.add(audioOffsetStepper);
-		tab_group.add(new FlxText(stageDropDown.x, stageDropDown.y - 15, 80, 'Stage:'));
+		addLabel(tab_group, stageDropDown, 'Stage:', 80);
 		tab_group.add(stageDropDown);
 	}
 
@@ -1100,14 +1113,14 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			charter.openSubState(new BasePrompt(400, 160, 'Autosave Settings',
 				function(state:BasePrompt)
 				{
-					var btn:UIButton = new UIButton(state.bg.x + state.bg.width - 40, state.bg.y, 'X', state.close, 40);
+					var btn:UIButton = new UIButton(state.panel.x + state.panel.width - 40, state.panel.y, 'X', state.close, 40);
 					btn.cameras = state.cameras;
 					state.add(btn);
 
 					var checkbox:UICheckBox = null;
 					var timeStepper:UINumericStepper = null;
 
-					timeStepper = new UINumericStepper(state.bg.x + 50, state.bg.y + 90, 1, charter.autoSaveCap, 1, 30, 0);
+					timeStepper = new UINumericStepper(state.panel.x + 50, state.panel.y + 90, 1, charter.autoSaveCap, 1, 30, 0);
 					timeStepper.onValueChange = function() {
 						charter.autoSaveTime = 0;
 						checkbox.checked = true;
@@ -1209,7 +1222,8 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		if(charter.chartEditorSave.data.waveformColor != null)
 			charter.waveformSprite.color = CoolUtil.colorFromString(charter.chartEditorSave.data.waveformColor);
 
-		beatLinesButton = new UIButton(btnX, btnY, '', function(){
+		beatLinesButton = new UIButton(btnX, btnY, '', function()
+		{
 			charter.showBeatLines = !charter.showBeatLines;
 			charter.updateGridVisibility();
 		}, btnWid);
@@ -1256,11 +1270,11 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					upperBox.isMinimized = true;
 					upperBox.bg.visible = false;
 
-					var btn:UIButton = new UIButton(state.bg.x + state.bg.width - 40, state.bg.y, 'X', state.close, 40);
+					var btn:UIButton = new UIButton(state.panel.x + state.panel.width - 40, state.panel.y, 'X', state.close, 40);
 					btn.cameras = state.cameras;
 					state.add(btn);
 
-					var check:UICheckBox = new UICheckBox(state.bg.x + 40, state.bg.y + 80, 'Enabled', 60);
+					var check:UICheckBox = new UICheckBox(state.panel.x + 40, state.panel.y + 80, 'Enabled', 60);
 					check.onClick = function()
 					{
 						charter.chartEditorSave.data.waveformEnabled = charter.waveformEnabled = check.checked;
@@ -1318,7 +1332,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					var curTime:Float = Conductor.songPosition;
 					var currentSec:Int = charter.curSec;
 
-					var timeStepper:UINumericStepper = new UINumericStepper(state.bg.x + 100, state.bg.y + 90, 1, Math.floor(curTime)/1000, 0, FlxG.sound.music.length/1000 - 0.01, 2, 80);
+					var timeStepper:UINumericStepper = new UINumericStepper(state.panel.x + 100, state.panel.y + 90, 1, Math.floor(curTime)/1000, 0, FlxG.sound.music.length/1000 - 0.01, 2, 80);
 					timeStepper.cameras = state.cameras;
 					var sectionStepper:UINumericStepper = new UINumericStepper(timeStepper.x + 160, timeStepper.y, 1, currentSec, 0, PlayState.SONG.notes.length - 1, 0);
 					sectionStepper.cameras = state.cameras;
@@ -1332,7 +1346,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					state.add(timeStepper);
 					state.add(sectionStepper);
 
-					var timeTxt:FlxText = new FlxText(15, state.bg.y + state.bg.height - 75, 230, '', 16);
+					var timeTxt:FlxText = new FlxText(15, state.panel.y + state.panel.height - 75, 230, '', 16);
 					timeTxt.alignment = CENTER;
 					timeTxt.screenCenter(X);
 					timeTxt.cameras = state.cameras;
@@ -1398,7 +1412,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			charter.openSubState(new BasePrompt(500, 260, 'Chart Editor Theme',
 				function(state:BasePrompt)
 				{
-					var btn:UIButton = new UIButton(state.bg.x + state.bg.width - 40, state.bg.y, 'X', state.close, 40);
+					var btn:UIButton = new UIButton(state.panel.x + state.panel.width - 40, state.panel.y, 'X', state.close, 40);
 					btn.cameras = state.cameras;
 					state.add(btn);
 
@@ -1545,48 +1559,38 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	}
 
     function createUIBoxes(){
-		infoBox = new UIBox(infoBoxPosition.x, infoBoxPosition.y, 220, 250, ['Information']);
+		infoBox = new UIBox(infoBoxPosition.x, infoBoxPosition.y, 220, 220, ['Information']);
 		infoBox.scrollFactor.set();
 		infoText = new FlxText(15, 15, 230, '', 16);
 		infoText.scrollFactor.set();
-		var infoMenu = infoBox.getTab('Information').menu;
-		infoMenu.add(infoText);
+		infoBox.getTab('Information').menu.add(infoText);
 		add(infoBox);
 
-		mainBox = new UIBox(mainBoxPosition.x, mainBoxPosition.y, 300, 280, ['Charting', 'Data', 'Actions', 'Note', 'Section', 'Song']);
+		mainBox = new UIBox(mainBoxPosition.x, mainBoxPosition.y, 300, 280, ['Song', 'Charting', 'Section', 'Note', 'Events', 'Data']);
 		mainBox.selectedName = 'Charting';
 		mainBox.scrollFactor.set();
 		add(mainBox);
-
-		eventsBox = new UIBox(0, 0, 300, 0, ['Events', 'Modchart']);
-		eventsBox.selectedName = 'Events';
-		eventsBox.scrollFactor.set();
-		eventsBox.canMove = false;
-		eventsBox.canMinimize = false;
-		mainBox.getTab('Actions').menu.add(eventsBox);
 
 		// save data positions for the UI boxes
 		if(charter.chartEditorSave.data.mainBoxPosition != null && charter.chartEditorSave.data.mainBoxPosition.length > 1)
 			mainBox.setPosition(charter.chartEditorSave.data.mainBoxPosition[0], charter.chartEditorSave.data.mainBoxPosition[1]);
 		if(charter.chartEditorSave.data.infoBoxPosition != null && charter.chartEditorSave.data.infoBoxPosition.length > 1)
 			infoBox.setPosition(charter.chartEditorSave.data.infoBoxPosition[0], charter.chartEditorSave.data.infoBoxPosition[1]);
-		keepOnScreen(mainBox);
-		keepOnScreen(infoBox);
 
-		upperBox = new UIBox(40, 40, 330, 300, ['File', 'Edit', 'View']);
+		upperBox = new UIBox(40, 40, 330, 330, ['File', 'Edit', 'View']);
 		upperBox.scrollFactor.set();
 		upperBox.isMinimized = true;
 		upperBox.minimizeOnFocusLost = true;
 		upperBox.canMove = false;
 		upperBox.border.visible = false;
 		upperBox.bg.visible = false;
+		upperBox.shadow.visible = upperBox.headerLine.visible = false;
 		add(upperBox);
 
 		////// for main box
 		addChartingTab();
 		addDataTab();
 		addEventsTab();
-		addModchartTab();
 		addNoteTab();
 		addSectionTab();
 		addSongTab();
@@ -1634,13 +1638,14 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	{
 		var tab_group = mainBox.getTab('Charting').menu;
 		var objX = 10;
-		var objY = 10;
+		var objY = 6;
 
 		var txt = new FlxText(objX, objY, 280, "Any options here won't actually affect gameplay!");
 		txt.alignment = CENTER;
+		txt.color = 0xFF8A8FA3;
 		tab_group.add(txt);
 
-		objY += 25;
+		objY += 24;
 		playbackSlider = new UISlider(50, objY, function(v:Float) charter.setPitch(charter.playbackRate = v), 1, 0.1, 5.0, 200);
 		playbackSlider.label = 'Playback Rate';
 		
@@ -1651,7 +1656,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		ignoreProgressCheckBox = new UICheckBox(objX + 150, objY, 'Ignore Progress Warnings', 100, function() charter.chartEditorSave.data.ignoreProgressWarns = ignoreProgressCheckBox.checked);
 		ignoreProgressCheckBox.checked = charter.chartEditorSave.data.ignoreProgressWarns;
 
-		objY += 50;
+		objY += 56;
 		instVolumeStepper = new UINumericStepper(objX, objY, 0.1, 0.6, 0, 1, 1);
 		instVolumeStepper.onValueChange = charter.updateAudioVolume;
 		playerVolumeStepper = new UINumericStepper(objX + 100, objY, 0.1, 1, 0, 1, 1);
@@ -1667,16 +1672,17 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		objY += 50;
 		metronomeStepper = new UINumericStepper(objX + 100, objY, 0.2, 0, 0, 1, 1);
 
+		addHeader(tab_group, objX, 112, 280, 'Mixer');
 		tab_group.add(playbackSlider);
 		tab_group.add(mouseSnapCheckBox);
 		tab_group.add(ignoreProgressCheckBox);
 
-		tab_group.add(new FlxText(metronomeStepper.x, metronomeStepper.y - 15, 100, 'Metronome:'));
+		addLabel(tab_group, metronomeStepper, 'Metronome:', 100);
 		tab_group.add(metronomeStepper);
 		
-		tab_group.add(new FlxText(instVolumeStepper.x, instVolumeStepper.y - 15, 100, 'Inst. Volume:'));
-		tab_group.add(new FlxText(playerVolumeStepper.x, playerVolumeStepper.y - 15, 100, 'Main Vocals:'));
-		tab_group.add(new FlxText(opponentVolumeStepper.x, opponentVolumeStepper.y - 15, 100, 'Opp. Vocals:'));
+		addLabel(tab_group, instVolumeStepper, 'Inst. Volume:', 100);
+		addLabel(tab_group, playerVolumeStepper, 'Main Vocals:', 100);
+		addLabel(tab_group, opponentVolumeStepper, 'Opp. Vocals:', 100);
 		tab_group.add(instVolumeStepper);
 		tab_group.add(instMuteCheckBox);
 		tab_group.add(playerVolumeStepper);
@@ -1689,28 +1695,28 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	{
 		var tab_group = mainBox.getTab('Data').menu;
 		var objX = 10;
-		var objY = 25;
+		var objY = 36;
 		gameOverCharDropDown = new UIDropDownMenu(objX, objY, [''], function(id:Int, character:String)
 		{
 			PlayState.SONG.gameOverChar = character;
 			if(character.length < 1) Reflect.deleteField(PlayState.SONG, 'gameOverChar');
 		});
 
-		objY += 40;
+		objY += 36;
 		gameOverSndInputText = new UIInputText(objX, objY, 120, '', 8);
 		gameOverSndInputText.onChange = function(old:String, cur:String)
 		{
 			PlayState.SONG.gameOverSound = cur;
 			if(cur.trim().length < 1) Reflect.deleteField(PlayState.SONG, 'gameOverSound');
 		}
-		objY += 40;
+		objY += 36;
 		gameOverLoopInputText = new UIInputText(objX, objY, 120, '', 8);
 		gameOverLoopInputText.onChange = function(old:String, cur:String)
 		{
 			PlayState.SONG.gameOverLoop = cur;
 			if(cur.trim().length < 1) Reflect.deleteField(PlayState.SONG, 'gameOverLoop');
 		}
-		objY += 40;
+		objY += 36;
 		gameOverRetryInputText = new UIInputText(objX, objY, 120, '', 8);
 		gameOverRetryInputText.onChange = function(old:String, cur:String)
 		{
@@ -1718,11 +1724,11 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			if(cur.trim().length < 1) Reflect.deleteField(PlayState.SONG, 'gameOverEnd');
 		}
 
-		objY += 35;
+		objY += 42;
 		noRGBCheckBox = new UICheckBox(objX, objY, 'Disable Note RGB', 100, charter.updateNotesRGB);
 		pixel4kTextureCheckBox = new UICheckBox(objX + 140, objY, 'Pixel 4K Texture', 100, charter.updatePixelTexture);
 		
-		objY += 40;
+		objY += 38;
 		noteTextureInputText = new UIInputText(objX, objY, 120, '');
 		noteTextureInputText.unfocus = function()
 		{
@@ -1763,88 +1769,29 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			if(cur.trim().length < 1) PlayState.SONG.splashSkin = null;
 		}
 	
-		tab_group.add(new FlxText(gameOverCharDropDown.x, gameOverCharDropDown.y - 15, 120, 'Game Over Character:'));
-		tab_group.add(new FlxText(gameOverSndInputText.x, gameOverSndInputText.y - 15, 180, 'Game Over Death Sound (sounds/):'));
-		tab_group.add(new FlxText(gameOverLoopInputText.x, gameOverLoopInputText.y - 15, 180, 'Game Over Loop Music (music/):'));
-		tab_group.add(new FlxText(gameOverRetryInputText.x, gameOverRetryInputText.y - 15, 180, 'Game Over Retry Music (music/):'));
+		addLabel(tab_group, gameOverCharDropDown, 'Game Over Character:', 120);
+		addLabel(tab_group, gameOverSndInputText, 'Game Over Death Sound (sounds/):', 180);
+		addLabel(tab_group, gameOverLoopInputText, 'Game Over Loop Music (music/):', 180);
+		addLabel(tab_group, gameOverRetryInputText, 'Game Over Retry Music (music/):', 180);
+		addHeader(tab_group, objX, 4, 280, 'Game Over');
+		addHeader(tab_group, objX, 164, 280, 'Notes');
 		tab_group.add(gameOverSndInputText);
 		tab_group.add(gameOverLoopInputText);
 		tab_group.add(gameOverRetryInputText);
 		tab_group.add(noRGBCheckBox);
 		tab_group.add(pixel4kTextureCheckBox);
 
-		tab_group.add(new FlxText(noteTextureInputText.x, noteTextureInputText.y - 15, 100, 'Note Texture:'));
-		tab_group.add(new FlxText(noteSplashesInputText.x, noteSplashesInputText.y - 15, 120, 'Note Splashes Texture:'));
+		addLabel(tab_group, noteTextureInputText, 'Note Texture:', 100);
+		addLabel(tab_group, noteSplashesInputText, 'Note Splashes Texture:', 120);
 		tab_group.add(noteTextureInputText);
 		tab_group.add(noteSplashesInputText);
 
 		tab_group.add(gameOverCharDropDown); //lowest priority to display properly
 	}
 
-    function addModchartTab():Void {
-		var tabGroupModchart = eventsBox.getTab('Modchart').menu;
-		var posX = 10;
-		var posY = 30;
-
-		modifierInput = new UIInputText(posX+150, posY, 120, '', 8);
-    	modifierInput.onChange = function(old:String, cur:String){
-			charter.updateModEvV1();
-		}
-
-		var modifierLabelText = new FlxText(modifierInput.x, modifierInput.y - 15, 80, 'Modifier:');
-
-		actionsDropdown = new UIDropDownMenu(posX, posY, ["Set", "Ease"], function(index:Int, name:String){
-			charter.updateModEvV1();
-		});
-
-		var actionsLabelText = new FlxText(actionsDropdown.x, actionsDropdown.y - 15, 80, 'Action:');
-
-		posY += 60;
-
-		timeStepper = new UINumericStepper(posX, posY, 0.01, 0, 0, 9999, 2);
-		timeStepper.onValueChange = function() {
-			charter.updateModEvV1();
-		};
-
-		valueStepper = new UINumericStepper(posX + 150, posY, 0.01, 0, -999999, 999999, 2);
-		valueStepper.onValueChange = function() {
-			charter.updateModEvV1();
-		};
-
-		posY += 60;
-
-		easeInput = new UIInputText(posX, posY, 120, '', 8);
-		easeInput.onChange = function(old:String, cur:String){
-			charter.updateModEvV1();
-		}
-
-		playerStepper = new UINumericStepper(posX + 150, posY, 1, -1, -1, (PlayState.SONG.lanes - 1), 0);
-		playerStepper.onValueChange = function() {
-			charter.updateModEvV1();
-		};
-
-		var timeLabelText = new FlxText(timeStepper.x, timeStepper.y - 15, 80, 'Time (beats):');
-		var valueLabelText = new FlxText(valueStepper.x, valueStepper.y - 15, 80, 'Value:');
-		var easeLabelText = new FlxText(easeInput.x, easeInput.y - 15, 80, 'Ease (if ease):');
-		var playerLabelText = new FlxText(playerStepper.x, playerStepper.y - 15, 80, 'Player:');
-
-		tabGroupModchart.add(modifierInput);
-		tabGroupModchart.add(modifierLabelText);
-		tabGroupModchart.add(actionsLabelText);
-		tabGroupModchart.add(timeStepper);
-		tabGroupModchart.add(valueStepper);
-		tabGroupModchart.add(easeInput);
-		tabGroupModchart.add(playerStepper);
-		tabGroupModchart.add(timeLabelText);
-		tabGroupModchart.add(valueLabelText);
-		tabGroupModchart.add(easeLabelText);
-		tabGroupModchart.add(playerLabelText);
-		tabGroupModchart.add(actionsDropdown);
-	}
-
     function addEventsTab()
 	{
-		var tab_group = eventsBox.getTab('Events').menu;
+		var tab_group = mainBox.getTab('Events').menu;
 		var objX = 10;
 		var objY = 25;
 
@@ -1854,23 +1801,39 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			var eventName:String = eventSelected[0];
 			var description:String = eventSelected[1];
 			eventDescriptionText.text = description;
-			if(charter.selectedNotes.length > 1)
-			{
-				for (note in charter.selectedNotes)
-				{
+
+			var definition:Array<ChartEventParam> = ChartEventParams.get(eventName);
+			var shown:Array<String> = null;
+
+			function rebuild(old:Array<String>):Array<String> {
+				var entry:Array<String>;
+				if(definition != null)
+					entry = [eventName].concat(ChartEventParams.defaults(definition));
+				else if(ChartEventParams.get(old[0]) == null)
+					entry = [eventName, old[1] != null ? old[1] : '', old[2] != null ? old[2] : ''];
+				else
+					entry = [eventName, '', ''];
+				shown = entry.slice(1);
+				return entry;
+			}
+
+			if(charter.selectedNotes.length > 1){
+				for(note in charter.selectedNotes){
 					if(note == null || !note.isEvent) continue;
 
 					var event:EventMetaNote = cast (note, EventMetaNote);
-					event.events[event.events.length - 1][0] = eventName;
+					var last:Int = event.events.length - 1;
+					event.events[last] = rebuild(event.events[last]);
 					event.updateEventText();
 				}
-			}
-			else if(charter.selectedNotes.length == 1 && charter.selectedNotes[0].isEvent)
-			{
+			} else if(charter.selectedNotes.length == 1 && charter.selectedNotes[0].isEvent){
 				var event:EventMetaNote = cast (charter.selectedNotes[0], EventMetaNote);
-				event.events[Std.int(FlxMath.bound(charter.curEventSelected, 0, event.events.length - 1))][0] = eventName;
+				var idx:Int = Std.int(FlxMath.bound(charter.curEventSelected, 0, event.events.length - 1));
+				event.events[idx] = rebuild(event.events[idx]);
 				event.updateEventText();
 			}
+
+			buildEventParams(eventName, shown);
 		});
 
 		function genericEventButton(func:EventMetaNote->Void)
@@ -1917,7 +1880,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		{
 			genericEventButton(function(event:EventMetaNote)
 			{
-				event.events.push([charter.eventsList[Std.int(Math.max(eventDropDown.selectedIndex, 0))][0], value1InputText.text, value2InputText.text]);
+				event.events.push([charter.eventsList[Std.int(Math.max(eventDropDown.selectedIndex, 0))][0]].concat(eventParamValues));
 				event.updateEventText();
 				charter.curEventSelected++;
 			});
@@ -1938,39 +1901,14 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		selectedEventText = new FlxText(150, objY + 30, 150, '');
 		selectedEventText.visible = false;
 
-		function changeEventsValue(str:String, n:Int)
-		{
-			if(charter.selectedNotes.length > 1)
-			{
-				for (note in charter.selectedNotes)
-				{
-					if(note == null || !note.isEvent) continue;
-
-					var event:EventMetaNote = cast (note, EventMetaNote);
-					event.events[event.events.length - 1][n] = str;
-					event.updateEventText();
-				}
-			}
-			else if(charter.selectedNotes.length == 1 && charter.selectedNotes[0].isEvent)
-			{
-				var event:EventMetaNote = cast (charter.selectedNotes[0], EventMetaNote);
-				event.events[Std.int(FlxMath.bound(charter.curEventSelected, 0, event.events.length - 1))][n] = str;
-				event.updateEventText();
-			}
-		}
-
 		objY += 70;
-		value1InputText = new UIInputText(objX, objY, 120, '', 8);
-		value1InputText.onChange = function(old:String, cur:String) changeEventsValue(cur, 1);
-		value2InputText = new UIInputText(objX + 150, objY, 120, '', 8);
-		value2InputText.onChange = function(old:String, cur:String) changeEventsValue(cur, 2);
+		eventParamsY = objY;
+		eventParamsGroup = new FlxSpriteGroup(0, 0);
 
-		objY += 40;
+		objY += 80;
 		eventDescriptionText = new FlxText(objX, objY, 280, ChartEditorState.defaultEvents[0][1]);
 
-		tab_group.add(new FlxText(eventDropDown.x, eventDropDown.y - 15, 80, 'Event:'));
-		tab_group.add(new FlxText(value1InputText.x, value1InputText.y - 15, 80, 'Value 1:'));
-		tab_group.add(new FlxText(value2InputText.x, value2InputText.y - 15, 80, 'Value 2:'));
+		addLabel(tab_group, eventDropDown, 'Event:', 80);
 
 		tab_group.add(removeButton);
 		tab_group.add(addButton);
@@ -1978,11 +1916,137 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		tab_group.add(rightButton);
 		tab_group.add(selectedEventText);
 
-		tab_group.add(value1InputText);
-		tab_group.add(value2InputText);
 		tab_group.add(eventDescriptionText);
+		tab_group.add(eventParamsGroup);
 		
 		tab_group.add(eventDropDown); //lowest priority to display properly
+
+		buildEventParams('', null);
+	}
+
+	function changeEventsValue(str:String, n:Int){
+		var targets:Array<MetaNote> = [];
+		if(charter.selectedNotes.length > 1)
+			targets = charter.selectedNotes;
+		else if(charter.selectedNotes.length == 1)
+			targets = [charter.selectedNotes[0]];
+
+		for(note in targets){
+			if(note == null || !note.isEvent) continue;
+
+			var event:EventMetaNote = cast (note, EventMetaNote);
+			var idx:Int = targets.length > 1 ? event.events.length - 1 : Std.int(FlxMath.bound(charter.curEventSelected, 0, event.events.length - 1));
+			while(event.events[idx].length <= n) event.events[idx].push('');
+			event.events[idx][n] = str;
+			event.updateEventText();
+		}
+	}
+
+	function setEventParam(index:Int, value:String){
+		while(eventParamValues.length <= index) eventParamValues.push('');
+		eventParamValues[index] = value;
+		changeEventsValue(value, index + 1);
+	}
+
+	public function getEventParamValues():Array<String> {
+		return eventParamValues.copy();
+	}
+
+	public function clearEventParams(){
+		buildEventParams('', null);
+	}
+
+	public function loadEventParams(eventName:String, myEvent:Array<String>){
+		var definition:Array<ChartEventParam> = ChartEventParams.get(eventName);
+		var values:Array<String> = [];
+		if(definition != null){
+			for (n => p in definition)
+				values.push(myEvent[n + 1] != null ? myEvent[n + 1] : ChartEventParams.defaultOf(p));
+		} else
+			values = ChartEventParams.legacyValuesOf(cast myEvent, eventName);
+		buildEventParams(eventName, values);
+	}
+
+	function buildEventParams(eventName:String, values:Array<String>){
+		for(m in eventParamsGroup.members.copy()){
+			eventParamsGroup.remove(m, true);
+			if(m != null) m.destroy();
+		}
+
+		var definition:Array<ChartEventParam> = ChartEventParams.get(eventName);
+		if(definition == null)
+			definition = [
+				{name: 'Value 1', type: ChartParamType.TString, defaultValue: ''},
+				{name: 'Value 2', type: ChartParamType.TString, defaultValue: ''}
+			];
+
+		eventParamValues = [];
+		for (n => p in definition)
+			eventParamValues.push(values != null && values[n] != null ? values[n] : ChartEventParams.defaultOf(p));
+
+		var dropDowns:Array<UIDropDownMenu> = [];
+		var pickers:Array<UIHSVPicker> = [];
+		for(n => p in definition){
+			var wx:Float = 10 + (n % 2) * 150;
+			var wy:Float = eventParamsY + Std.int(n / 2) * 40;
+			var current:String = eventParamValues[n];
+			var widget:FlxSprite = null;
+			var hasLabel:Bool = true;
+
+			switch(p.type){
+				case TString:
+					var input:UIInputText = new UIInputText(wx, wy, 120, current, 8);
+					input.onChange = function(old:String, cur:String) setEventParam(n, cur);
+					widget = input;
+				case TBool:
+					var box:UICheckBox = new UICheckBox(wx, wy, p.name, 120);
+					box.checked = (current.toLowerCase() == 'true');
+					box.onClick = function() setEventParam(n, Std.string(box.checked));
+					widget = box;
+					hasLabel = false;
+				case TInt(min, max, step):
+					var parsed:Null<Int> = Std.parseInt(current);
+					var stepper:UINumericStepper = new UINumericStepper(wx, wy, step, parsed == null ? 0 : parsed, min, max, 0, 120);
+					stepper.onValueChange = function() setEventParam(n, Std.string(Std.int(stepper.value)));
+					widget = stepper;
+				case TFloat(min, max, step, precision):
+					var parsed:Float = Std.parseFloat(current);
+					var stepper:UINumericStepper = new UINumericStepper(wx, wy, step, Math.isNaN(parsed) ? 0 : parsed, min, max, precision, 120);
+					stepper.onValueChange = function() setEventParam(n, Std.string(stepper.value));
+					widget = stepper;
+				case TPlayer:
+					var parsed:Null<Int> = Std.parseInt(current);
+					var drop:UIDropDownMenu = new UIDropDownMenu(wx, wy, ChartEventParams.playerNames(), function(id:Int, label:String) setEventParam(n, Std.string(id)), 120);
+					drop.selectedIndex = parsed == null ? 0 : parsed;
+					dropDowns.push(drop);
+					widget = drop;
+				case TDropDown(choices):
+					var drop:UIDropDownMenu = new UIDropDownMenu(wx, wy, choices, function(id:Int, label:String) setEventParam(n, label), 120);
+					drop.selectedLabel = current;
+					dropDowns.push(drop);
+					widget = drop;
+				case TColor:
+					var picker:UIHSVPicker = new UIHSVPicker(wx, wy, 120);
+					picker.setColorFromHex(current);
+					picker.onChange = function() setEventParam(n, picker.hexString());
+					pickers.push(picker);
+					widget = picker;
+			}
+			if(hasLabel) addLabel(eventParamsGroup, widget, p.name, 120);
+			if(!Std.isOfType(widget, UIDropDownMenu) && !Std.isOfType(widget, UIHSVPicker)) eventParamsGroup.add(widget);
+		}
+		for(d in dropDowns) eventParamsGroup.add(d);
+		for(c in pickers) eventParamsGroup.add(c);
+
+		var bottom:Float = eventParamsY;
+		for(m in eventParamsGroup.members){
+			if(m == null) continue;
+			var picker:UIHSVPicker = Std.downcast(m, UIHSVPicker);
+			var mBottom:Float = picker != null ? picker.y + picker.headerHeight : m.y + m.height;
+			if(mBottom > bottom) bottom = mBottom;
+		}
+
+		eventDescriptionText.y = bottom + 20;
 	}
 
 	function addNoteTab()
@@ -1994,7 +2058,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		susLengthStepper = new UINumericStepper(objX, objY, Conductor.stepCrochet / 2, 0, 0, Conductor.stepCrochet * 128, 1, 80);
 		susLengthStepper.onValueChange = function()
 		{
-			var halfStep:Float = (Conductor.stepCrochet / 2);
+			var halfStep:Float = (charter.stepCrochetAt(Conductor.songPosition) / 2);
 			var val:Float = Math.round(susLengthStepper.value / halfStep) * halfStep;
 			susLengthStepper.value = val;
 			if(charter.susLengthLastVal != susLengthStepper.value)
@@ -2004,10 +2068,10 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					for (note in charter.selectedNotes)
 					{
 						if(note == null || note.isEvent) continue;
-						note.setSustainLength(note.sustainLength + (susLengthStepper.value - charter.susLengthLastVal), Conductor.stepCrochet, charter.curZoom);
+						note.setSustainLength(note.sustainLength + (susLengthStepper.value - charter.susLengthLastVal), charter.stepCrochetAt(note.strumTime), charter.curZoom);
 					}
 				}
-				else if(charter.selectedNotes.length == 1) charter.selectedNotes[0].setSustainLength(susLengthStepper.value, Conductor.stepCrochet, charter.curZoom);
+				else if(charter.selectedNotes.length == 1) charter.selectedNotes[0].setSustainLength(susLengthStepper.value, charter.stepCrochetAt(charter.selectedNotes[0].strumTime), charter.curZoom);
 				charter.susLengthLastVal = susLengthStepper.value;
 				charter.softReloadNotes();
 			}
@@ -2062,9 +2126,9 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			charter.softReloadNotes();
 		}, 150);
 		
-		tab_group.add(new FlxText(susLengthStepper.x, susLengthStepper.y - 15, 80, 'Sustain length:'));
-		tab_group.add(new FlxText(strumTimeStepper.x, strumTimeStepper.y - 15, 100, 'Note Hit time (ms):'));
-		tab_group.add(new FlxText(noteTypeDropDown.x, noteTypeDropDown.y - 15, 80, 'Note Type:'));
+		addLabel(tab_group, susLengthStepper, 'Sustain length:', 80);
+		addLabel(tab_group, strumTimeStepper, 'Note Hit time (ms):', 100);
+		addLabel(tab_group, noteTypeDropDown, 'Note Type:', 80);
 		tab_group.add(susLengthStepper);
 		tab_group.add(strumTimeStepper);
 		tab_group.add(noteTypeDropDown);
@@ -2157,18 +2221,6 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			}
 		}
 
-		mustHitCheckBox = new UICheckBox(objX, objY, 'Must Hit Sec.', 70, function()
-		{
-			var sec = charter.getCurChartSection();
-			if(sec != null) sec.mustHitSection = mustHitCheckBox.checked;
-			charter.updateHeads(true);
-		});
-		gfSectionCheckBox = new UICheckBox(objX + 100, objY, 'GF Section', 70, function()
-		{
-			var sec = charter.getCurChartSection();
-			if(sec != null) sec.gfSection = gfSectionCheckBox.checked;
-			charter.updateHeads(true);
-		});
 		altAnimSectionCheckBox = new UICheckBox(objX + 200, objY, 'Alt Anim', 70, function()
 		{
 			var sec = charter.getCurChartSection();
@@ -2176,43 +2228,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		});
 
 		objY += 40;
-		changeBpmCheckBox = new UICheckBox(objX, objY, 'Change BPM', 80, function()
-		{
-			var sec = charter.getCurChartSection();
-			if(sec != null)
-			{
-				var oldTimes:Array<Float> = charter.cachedSectionTimes.copy();
-				sec.changeBPM = changeBpmCheckBox.checked;
-				if(!Reflect.hasField(sec, 'bpm')) sec.bpm = changeBpmStepper.value;
-				charter.adaptNotesToNewTimes(oldTimes);
-			}
-		});
-
-		focusGFCheckBox = new UICheckBox(objX+100, objY, 'Focus GF', 80, function()
-		{
-			var sec = charter.getCurChartSection();
-			if(sec != null)
-			{
-				sec.focusGF = focusGFCheckBox.checked;
-				charter.updateHeads(true);
-			}
-		});
-
 		objY += 25;
-		changeBpmStepper = new UINumericStepper(objX, objY, 1, 0, 1, 400, 3);
-		changeBpmStepper.onValueChange = function()
-		{
-			var sec = charter.getCurChartSection();
-			if(sec != null)
-			{
-				var oldTimes:Array<Float> = charter.cachedSectionTimes.copy();
-				sec.bpm = changeBpmStepper.value;
-				sec.changeBPM = true;
-				changeBpmCheckBox.checked = true;
-				charter.adaptNotesToNewTimes(oldTimes);
-			}
-		};
-
 		beatsPerSecStepper = new UINumericStepper(objX + 200, objY, 1, 4, 1, 16, 2);
 		beatsPerSecStepper.onValueChange = function()
 		{
@@ -2220,9 +2236,9 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			var sec = charter.getCurChartSection();
 			if(sec != null)
 			{
-				var oldTimes:Array<Float> = charter.cachedSectionTimes.copy();
+				var oldRows:Array<Int> = charter.cachedSectionRow.copy();
 				sec.sectionBeats = beatsPerSecStepper.value;
-				charter.adaptNotesToNewTimes(oldTimes);
+				charter.adaptNotesToNewRows(oldRows);
 			}
 		};
 
@@ -2327,14 +2343,9 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			charter.softReloadNotes(true);
 		});
 
-		tab_group.add(mustHitCheckBox);
-		tab_group.add(gfSectionCheckBox);
 		tab_group.add(altAnimSectionCheckBox);
-		tab_group.add(focusGFCheckBox);
 
-		tab_group.add(new FlxText(beatsPerSecStepper.x, beatsPerSecStepper.y - 15, 100, 'Beats per Section:'));
-		tab_group.add(changeBpmCheckBox);
-		tab_group.add(changeBpmStepper);
+		addLabel(tab_group, beatsPerSecStepper, 'Beats per Section:', 100);
 		tab_group.add(beatsPerSecStepper);
 		
 		tab_group.add(copyButton);
@@ -2355,11 +2366,12 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 	{
 		if(eventDropDown != null)
 		{
+			ChartEventParams.clearCache();
 			charter.eventsList = [];
-			var eventFiles:Array<String> = charter.loadFileList('custom_events/', ['.txt']);
+			var eventFiles:Array<String> = charter.loadFileList('custom_events/', ['.txt', '.json']);
 			for (file in eventFiles)
 			{
-				var desc:String = Paths.getTextFromFile('custom_events/$file.txt');
+				var desc:String = Paths.fileExists('custom_events/$file.txt', TEXT) ? Paths.getTextFromFile('custom_events/$file.txt') : 'No description.';
 				charter.eventsList.push([file, desc]);
 			}
 
@@ -2504,7 +2516,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 			var fieldIndex:Int = i;
 			var thisBoxWidth:Int = boxWidth;
 			var includeHitsound:Bool = true;
-			var thisBoxHeight:Int = 270;
+			var thisBoxHeight:Int = 275;
 			var boxX:Float = charter.gridBg.x + (ChartEditorState.GRID_SIZE * ChartEditorState.GRID_COLUMNS_PER_PLAYER * i) + ChartEditorState.GRID_SIZE;
 
 			if(i < playerBoxes.length){
@@ -2753,15 +2765,27 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 				}
 
 			case UIBox.DROP_EVENT:
-				keepOnScreen(mainBox);
-				keepOnScreen(infoBox);
 				charter.chartEditorSave.data.mainBoxPosition = [mainBox.x, mainBox.y];
 				charter.chartEditorSave.data.infoBoxPosition = [infoBox.x, infoBox.y];
 		}
 	}
 
-	function keepOnScreen(box:UIBox):Void {
-		box.setPosition(FlxMath.bound(box.x, 0, FlxG.width - 120), FlxMath.bound(box.y, 0, FlxG.height - 60));
+	function addLabel(group:FlxSpriteGroup, target:flixel.FlxObject, text:String, width:Int = 120){
+		var label:FlxText = new FlxText(target.x, target.y - 14, width, text, 8);
+		label.color = 0xFFB8BCCB;
+		group.add(label);
+		return label;
+	}
+
+	function addHeader(group:FlxSpriteGroup, x:Float, y:Float, width:Int, title:String){
+		var label:FlxText = new FlxText(x, y, width, title.toUpperCase(), 8);
+		label.color = 0xFFA855F7;
+		group.add(label);
+
+		var line:FlxSprite = new FlxSprite(x, y + 12).makeGraphic(1, 1, 0xFF3A3F52);
+		line.setGraphicSize(width, 1);
+		line.updateHitbox();
+		group.add(line);
 	}
 
 	function updateUpperBoxBg(){

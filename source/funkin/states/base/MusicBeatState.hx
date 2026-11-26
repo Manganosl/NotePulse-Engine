@@ -270,7 +270,7 @@ class MusicBeatState extends FlxTransitionableState
 
 		var shit = ((Conductor.songPosition - ClientPrefs.data.noteOffset) - lastChange.songTime) / lastChange.stepCrochet;
 		Conductor.curDecStep = curDecStep = lastChange.stepTime + shit;
-		Conductor.curStep = curStep = lastChange.stepTime + Math.floor(shit);
+		Conductor.curStep = curStep = Math.floor(lastChange.stepTime + shit);
 	}
 
 	public static function switchState(nextState:FlxState = null) {

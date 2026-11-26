@@ -570,7 +570,7 @@ class StageEditorState extends MusicBeatState
 			var modFolder:String = (Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0) ? Paths.mods('${Mods.currentModDirectory}/images/') : Paths.mods('images/');
 			openSubState(new BasePrompt(480, 160, 'This file is not inside Psych Engine.', function(state:BasePrompt)
 			{
-				var txt:FlxText = new FlxText(0, state.bg.y + 60, 460, 'Copy to: "$modFolder"?', 11);
+				var txt:FlxText = new FlxText(0, state.panel.y + 60, 460, 'Copy to: "$modFolder"?', 11);
 				txt.alignment = CENTER;
 				txt.screenCenter(X);
 				txt.cameras = state.cameras;
@@ -613,7 +613,7 @@ class StageEditorState extends MusicBeatState
 				btn.x += 100;
 				btn.cameras = state.cameras;
 				state.add(btn);
-			}));
+			}), );
 			#else
 			UI.showOutput('ERROR! File cannot be used, move it to "assets" and recompile.', true);
 			#end

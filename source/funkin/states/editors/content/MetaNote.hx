@@ -4,6 +4,7 @@ import funkin.objects.notes.Note;
 import funkin.game.shaders.RGBPalette;
 import flixel.util.FlxDestroyUtil;
 import flixel.math.FlxRect;
+import funkin.backend.ChartEventParams;
 
 class MetaSustain extends Note {
     public var sustainTile:FlxSprite;
@@ -316,6 +317,15 @@ class EventMetaNote extends MetaNote
 		super(time, -1, eventData);
 		this.isEvent = true;
 		events = eventData[1];
+		for(i in 0...events.length){
+			var definition = ChartEventParams.get(events[i][0]);
+			if (definition != null)
+				events[i] = [events[i][0]].concat(ChartEventParams.normalize(definition, cast events[i]));
+			else {
+				var raw:Array<Dynamic> = cast events[i];
+				events[i] = [for (v in raw) v == null ? '' : Std.string(v)];
+			}
+		}
 		//trace('events: $events');
 
 		eventText = new FlxText(0, 0, 400, '', 12);
@@ -366,21 +376,25 @@ class EventMetaNote extends MetaNote
 		{
 			var event = events[0];
 			if(event[0] == "Modchart Event"){
-				var vals = event[1].split(",");
-				eventText.text = 'Modchart Event ($myTime ms)\n${vals[0]}\nModifier: ${vals[1]}';
-			} else 
-				eventText.text = 'Event: ${event[0]} ($myTime ms)\nValue 1: ${event[1]}\nValue 2: ${event[2]}';
+				eventText.text = 'Modchart Event ($myTime ms)\n${event[1]}\nModifier: ${event[2]}';
+			} else {
+				var definition = ChartEventParams.get(event[0]);
+				if(definition != null){
+					var lines:Array<String> = [for (n => p in definition) '${p.name}: ${event[n + 1]}'];
+					eventText.text = 'Event: ${event[0]} ($myTime ms)\n${lines.join('\n')}';
+				}
+				else
+					eventText.text = 'Event: ${event[0]} ($myTime ms)\nValue 1: ${event[1]}\nValue 2: ${event[2]}';
+			}
 		}
-		else if(events.length > 1)
-		{
+		else if(events.length > 1){
 			var eventNames:Array<String> = [for (event in events) event[0]];
 			eventText.text = '${events.length} Events ($myTime ms):\n${eventNames.join(', ')}';
 		}
 		else eventText.text = 'ERROR FAILSAFE';
 	}
 
-	override function destroy()
-	{
+	override function destroy(){
 		eventText = FlxDestroyUtil.destroy(eventText);
 		super.destroy();
 	}

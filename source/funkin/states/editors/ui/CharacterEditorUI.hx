@@ -423,7 +423,7 @@ class CharacterEditorUI extends FlxSpriteContainer implements UIEventHandler.UIE
 			editor.saveCharacter();
 		});
 
-		healthColorHSV = new UIHSVPicker(singDurationStepper.x, saveCharacterButton.y - 5);
+		healthColorHSV = new UIHSVPicker(singDurationStepper.x, saveCharacterButton.y);
 		healthColorHSV.onChange = function() {
 			editor.character.healthColorArray = healthColorHSV.value;
 			editor.updateHealthBar();
@@ -450,8 +450,8 @@ class CharacterEditorUI extends FlxSpriteContainer implements UIEventHandler.UIE
 		tab_group.add(positionYStepper);
 		tab_group.add(positionCameraXStepper);
 		tab_group.add(positionCameraYStepper);
-		tab_group.add(healthColorHSV);
 		tab_group.add(saveCharacterButton);
+		tab_group.add(healthColorHSV);
 	}
 
 	function reloadCharacterDropDown() {

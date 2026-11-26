@@ -107,13 +107,12 @@ class Philly extends BaseStage
 		}
 	}
 
-	override function eventCalled(eventName:String, value1:String, value2:String, flValue1:Null<Float>, flValue2:Null<Float>, strumTime:Float)
+	override function chartEventCalled(eventName:String, params:Array<Dynamic>, strumTime:Float)
 	{
 		switch(eventName)
 		{
 			case "Philly Glow":
-				if(flValue1 == null || flValue1 <= 0) flValue1 = 0;
-				var lightId:Int = Math.round(flValue1);
+				var lightId:Int = params[0];
 
 				var chars:Array<Character> = [boyfriend, gf, dad];
 				switch(lightId)

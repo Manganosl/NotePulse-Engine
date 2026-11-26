@@ -2,6 +2,8 @@ package funkin.states.editors.content;
 
 import openfl.filters.ShaderFilter;
 import funkin.states.editors.*;
+import funkin.objects.ui.UIRect;
+import funkin.objects.ui.UIDraw;
 
 import funkin.game.shaders.BlurShader;
 
@@ -18,7 +20,7 @@ class ExitConfirmationPrompt extends Prompt
 			MusicBeatState.switchState(new funkin.states.MainMenuState());
 			FlxG.sound.playMusic(Paths.music('freakyMenu'));
 			if(finishCallback != null) finishCallback();
-		}, 'Exit');
+		}, null, 'Exit');
 	}
 }
 
@@ -29,20 +31,23 @@ class Prompt extends BasePrompt
 	var noFunction:Void->Void;
 	var _yesTxt:String = 'OK';
 	var _noTxt:String = 'Cancel';
-	public function new(title:String, yesFunction:Void->Void, ?noFunction:Void->Void, ?_yesTxt:String, ?_noTxt:String)
+
+	public function new(title:String, yesFunction:Void->Void, ?noFunction:Void->Void, ?_yesTxt:String, ?_noTxt:String, ?headerTitle:String = 'Confirm')
 	{
 		if(_yesTxt != null) this._yesTxt = _yesTxt;
 		if(_noTxt != null) this._noTxt = _noTxt;
 		this.yesFunction = yesFunction;
 		this.noFunction = noFunction;
-		super(title, promptCreate);
+		super(420, 170, title, promptCreate, null, null, headerTitle);
 	}
 
 	function promptCreate(_)
 	{
-		var btnY = 390;
+		var btnY = Math.round(panelY + _sizeY - 38);
+
 		var btn:UIButton = new UIButton(0, btnY, _yesTxt, function() {
-			yesFunction();
+			if(yesFunction != null) yesFunction();
+			yesFunction = null;
 			close();
 		});
 		btn.normalStyle.bgColor = FlxColor.RED;
@@ -52,11 +57,13 @@ class Prompt extends BasePrompt
 		btn.cameras = cameras;
 		add(btn);
 
-		var btn:UIButton = new UIButton(0, btnY, _noTxt, close);
-		btn.screenCenter(X);
-		btn.x += 100;
-		btn.cameras = cameras;
-		add(btn);
+		var btnNo:UIButton = new UIButton(0, btnY, _noTxt, function() {
+			close();
+		});
+		btnNo.screenCenter(X);
+		btnNo.x += 100;
+		btnNo.cameras = cameras;
+		add(btnNo);
 	}
 
 	override function close()
@@ -68,29 +75,42 @@ class Prompt extends BasePrompt
 
 class BasePrompt extends MusicBeatSubstate
 {
+	public static inline var HEADER_HEIGHT:Int = 30;
+
 	var _sizeX:Float = 0;
 	var _sizeY:Float = 0;
 	var _title:String;
+	var _headerTitle:String;
+
+	var panelX:Float = 0;
+	var panelY:Float = 0;
 
 	public var onCreate:BasePrompt->Void;
 	public var onUpdate:BasePrompt->Float->Void;
 	public var onClose:BasePrompt->Void;
-	public function new(?sizeX:Float = 420, ?sizeY:Float = 160, title:String, ?onCreate:BasePrompt->Void, ?onUpdate:BasePrompt->Float->Void, ?onClose:BasePrompt->Void)
+
+	public function new(?sizeX:Float = 420, ?sizeY:Float = 170, title:String, ?onCreate:BasePrompt->Void, ?onUpdate:BasePrompt->Float->Void, ?onClose:BasePrompt->Void, ?headerTitle:String = 'Prompt')
 	{
 		this._sizeX = sizeX;
 		this._sizeY = sizeY;
 		this._title = title;
+		this._headerTitle = headerTitle;
 		this.onCreate = onCreate;
 		this.onUpdate = onUpdate;
 		this.onClose = onClose;
 		super();
 	}
 
-	public var bg:FlxSprite;
+	public var shadow:UIRect;
+	public var panel:UIRect;
+	public var panelBorder:UIRect;
+	public var headerLine:FlxSprite;
 	public var titleText:FlxText;
+	public var bodyText:FlxText;
 
 	public var promptCam:FlxCamera;
 	var blurShader:BlurShader;
+
 	override function create()
 	{
 		blurShader = new BlurShader();
@@ -104,27 +124,54 @@ class BasePrompt extends MusicBeatSubstate
 		FlxTween.num(0, 0.0075, 0.1, {ease: FlxEase.cubeOut}, function(v:Float) {
 			blurShader.strength.value = [v];
 		});
+
 		promptCam = new FlxCamera();
 		promptCam.bgColor = FlxColor.TRANSPARENT;
 		FlxG.cameras.add(promptCam, false);
 
 		cameras = [promptCam];
 
-		bg = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
-		bg.alpha = 0.8;
-		bg.scale.set(_sizeX, _sizeY);
-		bg.updateHitbox();
-		bg.x = (FlxG.width - bg.width) / 2;
-		bg.y = (FlxG.height - bg.height) / 2;
-		bg.cameras = cameras;
-		add(bg);
+		var w:Int = Math.round(_sizeX);
+		var h:Int = Math.round(_sizeY);
+		panelX = Math.round((FlxG.width - w) * 0.5);
+		panelY = Math.round((FlxG.height - h) * 0.5);
 
-		titleText = new FlxText(0, 0, _sizeX - 40, _title, 16);
-		titleText.x = bg.x + 20;
-		titleText.y = bg.y + 30;
-		titleText.alignment = CENTER;
+		shadow = new UIRect(w, h, 10);
+		shadow.color = 0xFF000000;
+		shadow.alpha = 0.4;
+		shadow.setPosition(panelX, panelY + 5);
+		shadow.cameras = cameras;
+		add(shadow);
+
+		panel = new UIRect(w, h, 9);
+		panel.color = UIDraw.panel;
+		panel.setPosition(panelX, panelY);
+		panel.cameras = cameras;
+		add(panel);
+
+		panelBorder = new UIRect(w, h, 9, 1);
+		panelBorder.color = UIDraw.border2;
+		panelBorder.setPosition(panelX, panelY);
+		panelBorder.cameras = cameras;
+		add(panelBorder);
+
+		headerLine = new FlxSprite(panelX + 1, panelY + HEADER_HEIGHT).makeGraphic(1, 1, UIDraw.border);
+		headerLine.scale.set(w - 2, 1);
+		headerLine.updateHitbox();
+		headerLine.cameras = cameras;
+		add(headerLine);
+
+		titleText = new FlxText(panelX + 14, 0, w - 28, _headerTitle, 8);
+		titleText.color = UIDraw.text;
+		titleText.y = panelY + (HEADER_HEIGHT - titleText.height) * 0.5 + 1;
 		titleText.cameras = cameras;
 		add(titleText);
+
+		bodyText = new FlxText(panelX + 16, panelY + HEADER_HEIGHT + 14, w - 32, _title, 12);
+		bodyText.color = UIDraw.text2;
+		bodyText.alignment = CENTER;
+		bodyText.cameras = cameras;
+		add(bodyText);
 
 		if(onCreate != null)
 			onCreate(this);

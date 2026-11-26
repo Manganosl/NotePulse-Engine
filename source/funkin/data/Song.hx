@@ -9,6 +9,8 @@ import sys.FileSystem;
 #end
 
 import funkin.data.Section;
+import funkin.backend.Conductor;
+import funkin.backend.Conductor.BPMChangeEvent;
 
 typedef SwagSong =
 {
@@ -41,6 +43,8 @@ typedef SwagSong =
 	@:optional var splashSkin:String;
 	@:optional var mania:Int;
 	@:optional var format:String;
+	@:optional var cameraEvents:Bool;
+	@:optional var bpmEvents:Bool;
 }
 
 class Song
@@ -200,7 +204,132 @@ class Song
                 }
             }
         }
+
+        convertSectionLogic(songJson, keyCount);
     }
+
+	public static function collectBpmEvents(events:Array<Dynamic>):Array<{time:Float, bpm:Float}> {
+		var list:Array<{time:Float, bpm:Float}> = [];
+		if (events == null) return list;
+
+		for(event in events){
+			if (event == null || event[1] == null) continue;
+
+			var subEvents:Array<Dynamic> = event[1];
+			for(sub in subEvents){
+				if (sub == null || sub[0] != 'Change BPM') continue;
+
+				var value:Float = Std.parseFloat(Std.string(sub[1]));
+				if(!Math.isNaN(value) && value > 0)
+					list.push({time: event[0], bpm: value});
+			}
+		}
+
+		list.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+		return list;
+	}
+
+	public static function collectCameraEvents(events:Array<Dynamic>):Array<{time:Float, target:Int}> {
+		var list:Array<{time:Float, target:Int}> = [];
+		if (events == null) return list;
+
+		for(event in events){
+			if (event == null || event[1] == null) continue;
+
+			var subEvents:Array<Dynamic> = event[1];
+			for(sub in subEvents){
+				if(sub == null || sub[0] != 'Camera Focus') continue;
+
+				var value:Null<Int> = Std.parseInt(Std.string(sub[1]));
+				if(value != null)
+					list.push({time: event[0], target: value});
+			}
+		}
+		list.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+		return list;
+	}
+
+	static function addSongEvent(events:Array<Dynamic>, time:Float, sub:Array<Dynamic>):Void {
+		for(event in events){
+			if(event != null && Math.abs(event[0] - time) < 0.5){
+				event[1].push(sub);
+				return;
+			}
+		}
+		events.push([time, [sub]]);
+	}
+
+	static function convertSectionLogic(songJson:Dynamic, keyCount:Int):Void {
+		var sections:Array<Dynamic> = songJson.notes;
+		if (sections == null || sections.length < 1) return;
+
+		if (songJson.events == null) songJson.events = [];
+		var events:Array<Dynamic> = songJson.events;
+
+		if(songJson.bpmEvents != true){
+			var curBpm:Float = songJson.bpm;
+			var bpmTime:Float = 0;
+			for(sec in sections){
+				var secBeats:Float = (sec.sectionBeats != null && sec.sectionBeats > 0) ? sec.sectionBeats : 4;
+				if(sec.changeBPM == true && sec.bpm != null && sec.bpm > 0 && sec.bpm != curBpm){
+					curBpm = sec.bpm;
+					addSongEvent(events, bpmTime, ['Change BPM', curBpm]);
+				}
+				bpmTime += ((60 / curBpm) * 1000 / 4) * Math.round(secBeats * 4);
+			}
+			songJson.bpmEvents = true;
+		}
+
+		var bpmMap:Array<BPMChangeEvent> = Conductor.computeBPMMap(songJson);
+		var sectionTimes:Array<Float> = [];
+		var stepCount:Int = 0;
+		for(sec in sections){
+			sectionTimes.push(Conductor.stepToSecondsIn(bpmMap, songJson.bpm, stepCount));
+			var secBeats:Float = (sec.sectionBeats != null && sec.sectionBeats > 0) ? sec.sectionBeats : 4;
+			stepCount += Math.round(secBeats * 4);
+		}
+
+		if(songJson.cameraEvents != true){
+			var lastTarget:Int = -1;
+			for(i in 0...sections.length){
+				var sec:Dynamic = sections[i];
+				var target:Int = (sec.gfSection == true || sec.focusGF == true) ? 2 : (sec.mustHitSection == true ? 1 : 0);
+				if(target != lastTarget){
+					addSongEvent(events, sectionTimes[i], ['Camera Focus', target]);
+					lastTarget = target;
+				}
+			}
+			songJson.cameraEvents = true;
+		}
+
+		for(sec in sections){
+			if (sec == null || sec.gfSection != true) continue;
+
+			var secNotes:Array<Dynamic> = sec.sectionNotes;
+			if(secNotes != null){
+				for(note in secNotes){
+					if (note != null && note.length > 1 && note[1] < keyCount && (note[3] == null || note[3] == '' || note[3] == 0))
+						note[3] = 'GF Sing';
+				}
+			}
+			sec.gfSection = false;
+			sec.altAnim = false;
+		}
+
+		events.sort(function(a:Dynamic, b:Dynamic) return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0));
+
+		var cameraEvents:Array<{time:Float, target:Int}> = collectCameraEvents(events);
+		for(i in 0...sections.length){
+			var sec:Dynamic = sections[i];
+			var camTarget:Int = 1;
+			for(camEvent in cameraEvents){
+				if(camEvent.time > sectionTimes[i] + 0.5) break;
+				camTarget = camEvent.target;
+			}
+			sec.changeBPM = false;
+			sec.mustHitSection = (camTarget == 1);
+		}
+	}
 
 	public function new(song, notes, bpm)
 	{

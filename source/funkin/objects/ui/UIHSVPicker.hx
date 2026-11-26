@@ -3,21 +3,39 @@ package funkin.objects.ui;
 import openfl.display.BitmapData;
 import flixel.util.FlxSpriteUtil;
 
-class UIHSVPicker extends FlxSpriteGroup {
-	public var bg:FlxSprite;
-	public var bgBorder:FlxSprite;
-	public var preview:FlxSprite;
+class UIHSVPicker extends FlxSpriteGroup
+{
+	public var bg:UIRect;
+	public var preview:UIRect;
+	public var headerHeight(default, null):Int = 20;
 
-	var panelBG:FlxSprite;
-	var panelBorder:FlxSprite;
+	var inner:UIRect;
+	var hexText:FlxText;
+	var chevron:FlxSprite;
+
+	var panelBorder:UIRect;
+	var panelBG:UIRect;
 
 	var svSquare:FlxSprite;
-	var svSquareBorder:FlxSprite;
+	var svRing:UIRect;
 	var hueBar:FlxSprite;
-	var hueBarBorder:FlxSprite;
+	var hueRing:UIRect;
 
 	var svCursor:FlxSprite;
 	var hueCursor:FlxSprite;
+
+	var hexLabel:FlxText;
+	var hexField:UIInputText;
+	var rgbLabels:Array<FlxText> = [];
+	var rgbFields:Array<UIInputText> = [];
+	var inputs:Array<UIInputText> = [];
+
+	var curR:Int = 0;
+	var curG:Int = 0;
+	var curB:Int = 0;
+	var _notifying:Bool = false;
+
+	var _panel:Array<FlxSprite> = [];
 
 	var dragSV:Bool = false;
 	var dragHue:Bool = false;
@@ -28,249 +46,403 @@ class UIHSVPicker extends FlxSpriteGroup {
 	public var sat:Float = 1;
 	public var val:Float = 1;
 
-	public var value:Array<Int> = [255,255,255];
-    public var onChange:Void->Void;
+	public var value:Array<Int> = [255, 255, 255];
+	public var onChange:Void->Void;
 
 	var svSize:Int = 120;
-	var hueHeight:Int = 16;
-	var buttonSize:Int = 33;
+	var hueHeight:Int = 14;
+	var panelGap:Int = 3;
+	var panelPadding:Int = 6;
 
-    var hexLabel:FlxText;
-    var hexField:UIInputText;
+	private var isPointer:Bool = false;
 
-	public function new(x:Float,y:Float)
+	public function new(x:Float, y:Float, ?width:Int = 100)
 	{
-		super(x,y);
+		super(x, y);
 
-		bgBorder = new FlxSprite(-1, -1).makeGraphic(1, 1, FlxColor.WHITE);
-		bgBorder.color = 0xFF3A3F52;
-		bgBorder.alpha = 0.55;
-		bgBorder.scale.set(buttonSize + 2, buttonSize + 2);
-		bgBorder.updateHitbox();
-		add(bgBorder);
-
-		bg = new FlxSprite().makeGraphic(buttonSize,buttonSize,FlxColor.WHITE);
-		bg.color = 0xFF1C1F27;
-		bg.alpha = 0.78;
+		bg = new UIRect(width, headerHeight, UIDraw.radius);
+		bg.color = UIDraw.border;
 		add(bg);
 
-		preview = new FlxSprite(2,2).makeGraphic(buttonSize-4,buttonSize-4,FlxColor.WHITE);
+		inner = new UIRect(width - 2, headerHeight - 2, UIDraw.radius - 1);
+		inner.setPosition(1, 1);
+		inner.color = UIDraw.inputBg;
+		add(inner);
+
+		preview = new UIRect(22, headerHeight - 8, 3);
+		preview.setPosition(4, 4);
 		add(preview);
 
-		createBox();
+		hexText = new FlxText(32, 0, Math.max(1, width - 36), '#FFFFFF', 8);
+		hexText.color = UIDraw.text;
+		hexText.y = (headerHeight - hexText.height) / 2;
+		add(hexText);
+
+		chevron = UIDraw.glyph(new FlxSprite(width - 1, 0), 'chevron', headerHeight);
+		add(chevron);
+
+		createPanel(width);
+
+		generateHueBar();
+		updateSVSquare();
 		updateColor();
 	}
 
-	function createBox(){
-		panelBorder = new FlxSprite(-1, (bg.height + 1)).makeGraphic(1, 1, FlxColor.WHITE);
-		panelBorder.color = 0xFF3A3F52;
-		panelBorder.alpha = 0.55;
-		panelBorder.scale.set((svSize + 8) + 2, (svSize + hueHeight + 56) + 2);
-		panelBorder.updateHitbox();
-		panelBorder.visible = false;
-		add(panelBorder);
+	function createPanel(headerWidth:Int)
+	{
+		var panelW:Int = svSize + panelPadding * 2;
+		var panelY:Int = headerHeight + panelGap;
 
-		panelBG = new FlxSprite(0, (bg.height + 2)).makeGraphic((svSize + 8), (svSize + hueHeight + 56), FlxColor.WHITE);
-		panelBG.color = 0xFF1C1F27;
-		panelBG.alpha = 0.78;
-		panelBG.visible = false;
-		add(panelBG);
+		var svX:Int = panelPadding;
+		var svY:Int = panelY + panelPadding;
+		var hueY:Int = svY + svSize + panelPadding;
+		var rowY:Int = hueY + hueHeight + panelPadding + 2;
 
-		svSquareBorder = new FlxSprite(3, (bg.height + 5)).makeGraphic(1, 1, FlxColor.WHITE);
-		svSquareBorder.color = 0xFF3A3F52;
-		svSquareBorder.alpha = 0.6;
-		svSquareBorder.scale.set(svSize + 2, svSize + 2);
-		svSquareBorder.updateHitbox();
-		svSquareBorder.visible = false;
-		add(svSquareBorder);
+		hexLabel = new FlxText(svX, 0, 30, 'HEX', 8);
+		hexLabel.color = UIDraw.text2;
 
-		svSquare = new FlxSprite(4, (bg.height + 6));
-		svSquare.visible = false;
-		add(svSquare);
+		hexField = new UIInputText(svX + 30, rowY, svSize + 2 - 30 - 2);
+		hexField.filterMode = ONLY_HEXADECIMAL;
+		hexField.onChange = function(old:String, curString:String)
+		{
+			if (curString.length != 6)
+				return;
 
-		hueBarBorder = new FlxSprite(3, (bg.height + svSize + 7)).makeGraphic(1, 1, FlxColor.WHITE);
-		hueBarBorder.color = 0xFF3A3F52;
-		hueBarBorder.alpha = 0.6;
-		hueBarBorder.scale.set(svSize + 2, hueHeight + 2);
-		hueBarBorder.updateHitbox();
-		hueBarBorder.visible = false;
-		add(hueBarBorder);
+			var color:Null<FlxColor> = FlxColor.fromString('#' + curString);
+			if (color == null)
+				return;
 
-		hueBar = new FlxSprite(4, (bg.height + svSize + 8));
-		hueBar.visible = false;
-		add(hueBar);
+			applyRGB(color.red, color.green, color.blue, 0);
+		};
+		hexField.unfocus = function()
+		{
+			hexField.text = hexString();
+		};
+		hexLabel.y = rowY + (hexField.bg.height - hexLabel.height) / 2;
+		inputs = [hexField];
 
-        hexLabel = new FlxText(4, (hueBar.y + hueHeight + 6), Std.int(panelBG.width - 8), 'HEX', 8);
-        hexLabel.color = 0xFFF1F1F5;
-        hexLabel.visible = false;
-        add(hexLabel);
+		var rgbY:Int = Std.int(rowY + hexField.bg.height + 4);
+		var names:Array<String> = ['R', 'G', 'B'];
+		for (i in 0...3)
+		{
+			var label:FlxText = new FlxText(svX + i * 40, 0, 10, names[i], 8);
+			label.color = UIDraw.text2;
 
-        hexField = new UIInputText(4, (hexLabel.y + hexLabel.height + 2), Std.int(panelBG.width * 0.9));
-        hexField.filterMode = ONLY_HEXADECIMAL;
-		hexField.visible = false;
-        hexField.onChange = function(old:String, curString:String) {
-            var color:FlxColor = FlxColor.fromString('#' + curString);
-            hue = color.hue / 360;
-            sat = color.saturation;
-            val = color.brightness;
-                
-            updateSVSquare();
-            updateColor(false);
-            updateCursors();
-        };
-        add(hexField);
+			var field:UIInputText = new UIInputText(svX + i * 40 + 10, rgbY, 26);
+			field.filterMode = ONLY_NUMERIC;
+			field.onChange = function(old:String, curString:String)
+			{
+				var parsed = Std.parseInt(curString);
+				if (parsed == null)
+					return;
+
+				var channels:Array<Int> = [curR, curG, curB];
+				channels[i] = Std.int(FlxMath.bound(parsed, 0, 255));
+				applyRGB(channels[0], channels[1], channels[2], i + 1);
+			};
+			field.unfocus = function()
+			{
+				field.text = Std.string([curR, curG, curB][i]);
+			};
+			label.y = rgbY + (field.bg.height - label.height) / 2;
+
+			rgbLabels.push(label);
+			rgbFields.push(field);
+			inputs.push(field);
+		}
+
+		for (input in inputs)
+			input.ignoreOverlay = true;
+
+		var panelH:Int = Std.int(rgbY + hexField.bg.height + panelPadding - panelY);
+
+		panelBorder = new UIRect(panelW, panelH, UIDraw.radius);
+		panelBorder.setPosition(0, panelY);
+		panelBorder.color = UIDraw.border2;
+
+		panelBG = new UIRect(panelW - 2, panelH - 2, UIDraw.radius - 1);
+		panelBG.setPosition(1, panelY + 1);
+		panelBG.color = UIDraw.panel;
+
+		svSquare = new FlxSprite(svX, svY);
+		svRing = new UIRect(svSize + 2, svSize + 2, 3, 1);
+		svRing.setPosition(svX - 1, svY - 1);
+		svRing.color = UIDraw.border2;
+
+		hueBar = new FlxSprite(svX, hueY);
+		hueRing = new UIRect(svSize + 2, hueHeight + 2, 3, 1);
+		hueRing.setPosition(svX - 1, hueY - 1);
+		hueRing.color = UIDraw.border2;
 
 		svCursor = new FlxSprite();
-		svCursor.makeGraphic(14,14,FlxColor.TRANSPARENT);
+		svCursor.makeGraphic(14, 14, FlxColor.TRANSPARENT);
 		FlxSpriteUtil.drawCircle(svCursor, 7, 7, 5, FlxColor.TRANSPARENT, {thickness: 3, color: 0xFF14161C});
 		FlxSpriteUtil.drawCircle(svCursor, 7, 7, 5, FlxColor.TRANSPARENT, {thickness: 1.5, color: FlxColor.WHITE});
-		svCursor.visible = false;
-		add(svCursor);
 
 		hueCursor = new FlxSprite();
 		hueCursor.makeGraphic(4, hueHeight + 6, FlxColor.TRANSPARENT);
 		FlxSpriteUtil.drawRect(hueCursor, 0, 0, 4, hueHeight + 6, 0xFF14161C);
 		FlxSpriteUtil.drawRect(hueCursor, 1, 1, 2, hueHeight + 4, FlxColor.WHITE);
-		hueCursor.visible = false;
-		add(hueCursor);
 
-		generateHueBar();
-		updateSVSquare();
+		_panel = [panelBorder, panelBG, svSquare, svRing, hueBar, hueRing, hexLabel, hexField];
+		for (i in 0...3)
+		{
+			_panel.push(rgbLabels[i]);
+			_panel.push(rgbFields[i]);
+		}
+		_panel.push(svCursor);
+		_panel.push(hueCursor);
+		for (member in _panel)
+		{
+			add(member);
+			member.visible = false;
+		}
+		for (input in inputs)
+			input.active = false;
 	}
 
-	override function update(elapsed:Float){
+	override function update(elapsed:Float)
+	{
 		super.update(elapsed);
 
-		var mouse = FlxG.mouse.getPositionInCameraView(camera);
+		var overHeader:Bool = UIDraw.overlaps(bg, camera) || UIDraw.overlaps(chevron, camera);
+		if (overHeader)
+		{
+			isPointer = true;
+			Mouse.cursor = MouseCursor.POINTER;
+		}
+		else if (isPointer)
+		{
+			isPointer = false;
+			Mouse.cursor = MouseCursor.DEFAULT;
+		}
+		bg.color = isOpen ? UIDraw.accent : (overHeader ? UIDraw.border2 : UIDraw.border);
 
-		if(FlxG.mouse.justPressed && FlxG.mouse.overlaps(bg, camera))
+		if (FlxG.mouse.justPressed && overHeader)
+		{
+			chevron.animation.play('pressed', true);
 			toggleMenu();
+		}
+		else if (FlxG.mouse.released && chevron.animation.curAnim != null && chevron.animation.curAnim.name != 'normal')
+			chevron.animation.play('normal', true);
 
-		if(!isOpen) return;
+		if (!isOpen)
+			return;
 
-		if(FlxG.mouse.justPressed && !FlxG.mouse.overlaps(panelBG, camera) && !FlxG.mouse.overlaps(bg, camera)){
+		UIDraw.setOverlay(this, panelBG);
+
+		if (FlxG.mouse.justPressed && !overHeader && !UIDraw.overlaps(panelBG, camera, true))
+		{
 			closeMenu();
 			return;
 		}
 
-		if(FlxG.mouse.justPressed){
-			if(FlxG.mouse.overlaps(svSquare, camera))
+		var mouse = FlxG.mouse.getPositionInCameraView(camera);
+
+		if (FlxG.mouse.justPressed)
+		{
+			if (UIDraw.overlaps(svSquare, camera, true))
 				dragSV = true;
 
-			if(FlxG.mouse.overlaps(hueBar, camera))
+			if (UIDraw.overlaps(hueBar, camera, true))
 				dragHue = true;
 		}
 
-		if(FlxG.mouse.justReleased){
+		if (FlxG.mouse.justReleased)
+		{
 			dragSV = false;
 			dragHue = false;
 		}
 
-		if(dragHue){
+		if (dragHue)
+		{
 			var lx = mouse.x - hueBar.x;
-			hue = FlxMath.bound(lx / hueBar.width,0,1);
+			hue = FlxMath.bound(lx / hueBar.width, 0, 1);
 
 			updateSVSquare();
 			updateColor();
 			updateCursors();
 		}
 
-		if(dragSV){
+		if (dragSV)
+		{
 			var lx = mouse.x - svSquare.x;
 			var ly = mouse.y - svSquare.y;
 
-			sat = FlxMath.bound(lx / svSquare.width,0,1);
-			val = 1 - FlxMath.bound(ly / svSquare.height,0,1);
+			sat = FlxMath.bound(lx / svSquare.width, 0, 1);
+			val = 1 - FlxMath.bound(ly / svSquare.height, 0, 1);
 
 			updateColor();
 			updateCursors();
 		}
 	}
 
-    function toggleMenu() {
-        isOpen = !isOpen;
-        panelBorder.visible = panelBG.visible = svSquareBorder.visible = svSquare.visible
-			= hueBarBorder.visible = hueBar.visible = svCursor.visible = hueCursor.visible
-			= hexLabel.visible = hexField.visible = isOpen;
+	override function draw()
+	{
+		if (isOpen)
+			clipRect = null;
 
-        if(isOpen) updateCursors();
-    }
+		super.draw();
+	}
 
-    function closeMenu() {
-        isOpen = false;
-        panelBorder.visible = panelBG.visible = svSquareBorder.visible = svSquare.visible
-			= hueBarBorder.visible = hueBar.visible = svCursor.visible = hueCursor.visible
-			= hexLabel.visible = hexField.visible = false;
+	override function destroy()
+	{
+		UIDraw.releaseOverlay(this, true);
+		if (isPointer)
+		{
+			isPointer = false;
+			Mouse.cursor = MouseCursor.DEFAULT;
+		}
+		super.destroy();
+	}
 
-        dragSV = dragHue = false;
-    }
+	function setPanelVisible(v:Bool)
+	{
+		for (member in _panel)
+			member.visible = v;
 
-    function updateColor(updateText:Bool = true) {
-        var rgb = CoolUtil.hsvToRgb(hue, sat, val);
-        var color:FlxColor = FlxColor.fromRGB(rgb.r, rgb.g, rgb.b);
+		for (input in inputs)
+			input.active = v;
+	}
 
-        value = [rgb.r, rgb.g, rgb.b];
-        preview.color = color;
+	function toggleMenu()
+	{
+		if (isOpen)
+			closeMenu();
+		else
+			openMenu();
+	}
 
-        if(updateText)
-            hexField.text = color.toHexString(false, false); 
+	function openMenu()
+	{
+		isOpen = true;
+		setPanelVisible(true);
+		UIDraw.setOverlay(this, panelBG);
+		updateCursors();
+	}
 
-        if(onChange != null)
-            onChange();
-    }
+	function closeMenu()
+	{
+		isOpen = false;
+		setPanelVisible(false);
+		dragSV = dragHue = false;
 
-	function updateCursors(){
-		svCursor.x = svSquare.x + sat * svSquare.width - svCursor.width/2;
-		svCursor.y = svSquare.y + (1-val) * svSquare.height - svCursor.height/2;
+		if (inputs.indexOf(UIInputText.focusOn) != -1)
+			UIInputText.focusOn = null;
 
-		hueCursor.x = hueBar.x + hue * hueBar.width - hueCursor.width/2;
+		UIDraw.releaseOverlay(this);
+	}
+
+	public function hexString():String
+	{
+		return FlxColor.fromRGB(curR, curG, curB).toHexString(false, false);
+	}
+
+	function updateColor()
+	{
+		var rgb = CoolUtil.hsvToRgb(hue, sat, val);
+		setValue(rgb.r, rgb.g, rgb.b, -1, true);
+	}
+
+	function applyRGB(r:Int, g:Int, b:Int, keep:Int, notify:Bool = true)
+	{
+		var color:FlxColor = FlxColor.fromRGB(r, g, b);
+		if (color.saturation > 0 && color.brightness > 0)
+			hue = color.hue / 360;
+		sat = color.saturation;
+		val = color.brightness;
+
+		updateSVSquare();
+		setValue(r, g, b, keep, notify);
+		updateCursors();
+	}
+
+	function setValue(r:Int, g:Int, b:Int, keep:Int, notify:Bool)
+	{
+		curR = r;
+		curG = g;
+		curB = b;
+		value = [r, g, b];
+
+		var color:FlxColor = FlxColor.fromRGB(r, g, b);
+		preview.color = color;
+		hexText.text = '#' + color.toHexString(false, false);
+
+		if (keep != 0)
+			hexField.text = color.toHexString(false, false);
+
+		var channels:Array<Int> = [r, g, b];
+		for (i in 0...3)
+		{
+			if (keep != i + 1)
+				rgbFields[i].text = Std.string(channels[i]);
+		}
+
+		if (notify)
+		{
+			_notifying = true;
+			if (onChange != null)
+				onChange();
+			_notifying = false;
+		}
+	}
+
+	function updateCursors()
+	{
+		svCursor.x = svSquare.x + sat * svSquare.width - svCursor.width / 2;
+		svCursor.y = svSquare.y + (1 - val) * svSquare.height - svCursor.height / 2;
+
+		hueCursor.x = hueBar.x + hue * hueBar.width - hueCursor.width / 2;
 		hueCursor.y = hueBar.y - 3;
 	}
 
-	function generateHueBar(){
-		var bmp = new BitmapData(svSize,hueHeight,false);
+	function generateHueBar()
+	{
+		var bmp = new BitmapData(svSize, hueHeight, false);
 
-		for(x in 0...svSize){
+		for (x in 0...svSize)
+		{
 			var h = x / svSize;
-			var rgb = CoolUtil.hsvToRgb(h,1,1);
-			var c = FlxColor.fromRGB(rgb.r,rgb.g,rgb.b);
+			var rgb = CoolUtil.hsvToRgb(h, 1, 1);
+			var c = FlxColor.fromRGB(rgb.r, rgb.g, rgb.b);
 
-			for(y in 0...hueHeight)
-				bmp.setPixel(x,y,c);
+			for (y in 0...hueHeight)
+				bmp.setPixel(x, y, c);
 		}
 
 		hueBar.pixels = bmp;
 		hueBar.dirty = true;
 	}
 
-	function updateSVSquare(){
-		var bmp = new BitmapData(svSize,svSize,false);
+	function updateSVSquare()
+	{
+		var bmp = new BitmapData(svSize, svSize, false);
 
-		for(x in 0...svSize){
-            for(y in 0...svSize){
-                var s = x / svSize;
-                var v = 1 - (y / svSize);
+		for (x in 0...svSize)
+		{
+			for (y in 0...svSize)
+			{
+				var s = x / svSize;
+				var v = 1 - (y / svSize);
 
-                var rgb = CoolUtil.hsvToRgb(hue,s,v);
-                bmp.setPixel(x,y,FlxColor.fromRGB(rgb.r,rgb.g,rgb.b));
-            }
-        }
+				var rgb = CoolUtil.hsvToRgb(hue, s, v);
+				bmp.setPixel(x, y, FlxColor.fromRGB(rgb.r, rgb.g, rgb.b));
+			}
+		}
 
 		svSquare.pixels = bmp;
 		svSquare.dirty = true;
 	}
 
-	public function setColorFromHex(hex:String):Void {
-		final lastValue = hexField.text;
-		if(lastValue == hex) return;
+	public function setColorFromHex(hex:String):Void
+	{
+		if (_notifying)
+			return;
 
-        var color:FlxColor = FlxColor.fromString('#' + hex);
-        hue = color.hue / 360;
-        sat = color.saturation;
-        val = color.brightness;
-                
-        updateSVSquare();
-        updateColor(true);
-        updateCursors();
+		var color:Null<FlxColor> = FlxColor.fromString('#' + hex);
+		if (color == null || (color.red == curR && color.green == curG && color.blue == curB))
+			return;
+
+		applyRGB(color.red, color.green, color.blue, -1);
 	}
 }

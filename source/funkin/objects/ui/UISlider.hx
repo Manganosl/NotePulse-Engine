@@ -3,13 +3,14 @@ package funkin.objects.ui;
 class UISlider extends FlxSpriteGroup
 {
 	public static final CHANGE_EVENT = "slider_change";
-	public var bar:FlxSprite;
-	public var fill:FlxSprite;
-	public var handleBorder:FlxSprite;
+
+	public var bar:UIRect;
+	public var fill:UIRect;
+	public var handleBorder:UIRect;
 	public var minText:FlxText;
 	public var maxText:FlxText;
 	public var valueText:FlxText;
-	public var handle:FlxSprite;
+	public var handle:UIRect;
 	public var label(get, set):String;
 	public var labelText:FlxText;
 
@@ -21,22 +22,25 @@ class UISlider extends FlxSpriteGroup
 	public var max(default, set):Float = 999;
 	public var decimals(default, set):Int = 2;
 
-	public function new(x:Float = 0, y:Float = 0, callback:Float->Void, def:Float = 0, min:Float = -999, max:Float = 999, wid:Float = 200, mainColor:FlxColor = 0xFF262A34, handleColor:FlxColor = 0xFFA855F7)
+	public var hoverHandleColor:FlxColor = 0xFFD8B4FE;
+
+	var _handleColor:FlxColor;
+	var _hitArea:flixel.FlxObject;
+
+	public function new(x:Float = 0, y:Float = 0, callback:Float->Void, def:Float = 0, min:Float = -999, max:Float = 999, wid:Float = 200,
+			mainColor:FlxColor = 0xFF262A34, handleColor:FlxColor = 0xFFA855F7)
 	{
 		super(x, y);
 		this.onDrag = callback;
+		_handleColor = handleColor;
+		_hitArea = new flixel.FlxObject(0, 0, wid, 18);
 
-		bar = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-		bar.scale.set(wid, 5);
-		bar.updateHitbox();
+		bar = new UIRect(Std.int(wid), 5, 2);
 		bar.color = mainColor;
-		bar.alpha = 0.7;
 		add(bar);
 
-		fill = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-		fill.scale.set(1, 5);
-		fill.updateHitbox();
-		fill.color = handleColor;
+		fill = new UIRect(1, 5, 2);
+		fill.color = UIDraw.accentDark;
 		add(fill);
 
 		minText = new FlxText(0, 0, 80, '', 8);
@@ -56,16 +60,12 @@ class UISlider extends FlxSpriteGroup
 		labelText.color = 0xFFF1F1F5;
 		add(labelText);
 
-		handleBorder = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-		handleBorder.scale.set(5 + 2, 15 + 2);
-		handleBorder.updateHitbox();
-		handleBorder.color = 0xFF14161C;
-		handleBorder.alpha = 0.5;
+		handleBorder = new UIRect(16, 16, 8);
+		handleBorder.color = 0xFF0C0D10;
+		handleBorder.alpha = 0.6;
 		add(handleBorder);
 
-		handle = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-		handle.scale.set(5, 15);
-		handle.updateHitbox();
+		handle = new UIRect(12, 12, 6);
 		handle.color = handleColor;
 		add(handle);
 
@@ -79,83 +79,108 @@ class UISlider extends FlxSpriteGroup
 	public var movingHandle:Bool = false;
 	public var forceNextUpdate:Bool = false;
 	public var broadcastSliderEvent:Bool = true;
+
 	private var isPointer:Bool = false;
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
 
-		if(FlxG.mouse.overlaps(handle, camera)){
+		_hitArea.setPosition(bar.x, bar.y + bar.height / 2 - _hitArea.height / 2);
+		_hitArea.scrollFactor.copyFrom(bar.scrollFactor);
+
+		var overHandle:Bool = UIDraw.overlaps(handle, camera);
+		var overBar:Bool = overHandle || UIDraw.overlaps(_hitArea, camera);
+		if (overHandle)
+		{
 			isPointer = true;
 			Mouse.cursor = MouseCursor.RESIZE_WE;
-		} else if(FlxG.mouse.overlaps(bar, camera)){
+		}
+		else if (overBar)
+		{
 			isPointer = true;
 			Mouse.cursor = MouseCursor.POINTER;
-		} else if(isPointer){
+		}
+		else if (isPointer)
+		{
 			isPointer = false;
 			Mouse.cursor = MouseCursor.DEFAULT;
 		}
+		handle.color = (overBar || movingHandle) ? hoverHandleColor : _handleColor;
 
-		if(FlxG.mouse.justMoved || FlxG.mouse.justPressed || forceNextUpdate)
+		if (FlxG.mouse.justMoved || FlxG.mouse.justPressed || forceNextUpdate)
 		{
 			forceNextUpdate = false;
-			if(FlxG.mouse.justPressed && (FlxG.mouse.overlaps(bar, camera) || FlxG.mouse.overlaps(handle, camera))){
-				if(this.onDragStart != null) this.onDragStart(value);
+			if (FlxG.mouse.justPressed && overBar)
+			{
+				if (this.onDragStart != null)
+					this.onDragStart(value);
 				movingHandle = true;
 			}
-			
-			if(movingHandle)
+
+			if (movingHandle)
 			{
 				var lastValue:Float = FlxMath.roundDecimal(value, decimals);
 				var mouseWorldX:Float = FlxG.mouse.getWorldPosition(camera).x;
 				var barScreenX:Float = bar.x - (camera.scroll.x * (1 - bar.scrollFactor.x));
 				value = Math.max(min, Math.min(max, FlxMath.remapToRange(mouseWorldX, barScreenX, barScreenX + bar.width, min, max)));
 
-				if(this.onDrag != null && lastValue != value)
+				if (this.onDrag != null && lastValue != value)
 				{
 					this.onDrag(FlxMath.roundDecimal(value, decimals));
-					if(broadcastSliderEvent) UIEventHandler.event(CHANGE_EVENT, this);
+					if (broadcastSliderEvent)
+						UIEventHandler.event(CHANGE_EVENT, this);
 				}
 			}
 		}
 
-		if(FlxG.mouse.justReleased && movingHandle && this.onDragEnd != null){
+		if (FlxG.mouse.justReleased && movingHandle && this.onDragEnd != null)
+		{
 			movingHandle = false;
 			this.onDragEnd(value);
 		}
-		if(movingHandle && FlxG.mouse.released) movingHandle = false;
+		if (movingHandle && FlxG.mouse.released)
+			movingHandle = false;
+	}
+
+	override function destroy()
+	{
+		_hitArea = flixel.util.FlxDestroyUtil.destroy(_hitArea);
+		super.destroy();
 	}
 
 	function _updatePositions()
 	{
-		minText.x = bar.x - minText.width/2;
-		maxText.x = bar.x + bar.width - maxText.width/2;
-		valueText.x = bar.x + bar.width/2 - valueText.width/2;
+		minText.x = bar.x - minText.width / 2;
+		maxText.x = bar.x + bar.width - maxText.width / 2;
+		valueText.x = bar.x + bar.width / 2 - valueText.width / 2;
 
-		labelText.x = bar.x + bar.width/2 - labelText.width/2;
-		if(label.length > 0) bar.y = labelText.y + 24;
-		
+		labelText.x = bar.x + bar.width / 2 - labelText.width / 2;
+		if (label.length > 0)
+			bar.y = labelText.y + 24;
+
 		minText.y = maxText.y = valueText.y = bar.y + 12;
 
 		fill.y = bar.y;
 		_updateHandleX();
-		handle.y = bar.y + bar.height/2 - handle.height/2;
+		handle.y = bar.y + bar.height / 2 - handle.height / 2;
 		_syncHandleVisuals();
 	}
 
 	function _updateHandleX()
 	{
-		handle.x = bar.x - handle.width/2 + FlxMath.remapToRange(FlxMath.roundDecimal(value, decimals), min, max, 0, bar.width);
+		handle.x = bar.x - handle.width / 2 + FlxMath.remapToRange(FlxMath.roundDecimal(value, decimals), min, max, 0, bar.width);
 		_syncHandleVisuals();
 	}
 
 	function _syncHandleVisuals()
 	{
-		handleBorder.x = handle.x - 1;
-		handleBorder.y = handle.y - 1;
+		handleBorder.x = handle.x - 2;
+		handleBorder.y = handle.y - 2;
 
 		fill.x = bar.x;
 		fill.y = bar.y;
-		var fillWidth:Float = Math.max(1, (handle.x + handle.width/2) - bar.x);
+		var fillWidth:Float = Math.max(1, (handle.x + handle.width / 2) - bar.x);
 		fill.setGraphicSize(Std.int(fillWidth), Std.int(bar.height));
 		fill.updateHitbox();
 	}
@@ -166,14 +191,16 @@ class UISlider extends FlxSpriteGroup
 		minText.text = Std.string(FlxMath.roundDecimal(min, decimals));
 		maxText.text = Std.string(FlxMath.roundDecimal(max, decimals));
 		valueText.text = Std.string(FlxMath.roundDecimal(value, decimals));
-		if(this.onDrag != null) this.onDrag(FlxMath.roundDecimal(value, decimals));
+		if (this.onDrag != null)
+			this.onDrag(FlxMath.roundDecimal(value, decimals));
 		_updatePositions();
 		return decimals;
 	}
 
 	function set_min(v:Float)
 	{
-		if(v > max) max = v;
+		if (v > max)
+			max = v;
 		min = v;
 		minText.text = Std.string(FlxMath.roundDecimal(min, decimals));
 		_updateHandleX();
@@ -182,7 +209,8 @@ class UISlider extends FlxSpriteGroup
 
 	function set_max(v:Float)
 	{
-		if(v < min) min = v;
+		if (v < min)
+			min = v;
 		max = v;
 		maxText.text = Std.string(FlxMath.roundDecimal(max, decimals));
 		_updateHandleX();
@@ -203,6 +231,7 @@ class UISlider extends FlxSpriteGroup
 		_updatePositions();
 		return labelText.text;
 	}
+
 	function get_label()
 		return labelText.text;
 }

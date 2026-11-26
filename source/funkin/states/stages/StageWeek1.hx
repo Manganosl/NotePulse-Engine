@@ -57,14 +57,12 @@ class StageWeek1 extends BaseStage
 		}
 	}
 
-	override function eventCalled(eventName:String, value1:String, value2:String, flValue1:Null<Float>, flValue2:Null<Float>, strumTime:Float)
+	override function chartEventCalled(eventName:String, params:Array<Dynamic>, strumTime:Float)
 	{
 		switch(eventName)
 		{
 			case "Dadbattle Spotlight":
-				if(flValue1 == null) flValue1 = 0;
-				var val:Int = Math.round(flValue1);
-
+				var val:Int = params[0];
 				switch(val)
 				{
 					case 1, 2, 3: //enable and target dad

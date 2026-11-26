@@ -11,8 +11,7 @@ import flixel.util.FlxDestroyUtil;
 import haxe.io.Bytes;
 import lime.media.AudioBuffer;
 
-class ChartWaveform extends FlxSprite
-{
+class ChartWaveform extends FlxSprite {
 	public var enabled:Bool = false;
 	public var yToTime:Null<Float->Float> = null;
 	public var timeOffset:Float = 0;
@@ -54,7 +53,7 @@ class ChartWaveform extends FlxSprite
 		invalidate();
 	}
 
-	public function invalidate():Void {
+	public function invalidate(){
 		for(chunk in chunks)
 			chunk.destroy();
 		chunks.clear();
@@ -112,7 +111,7 @@ class ChartWaveform extends FlxSprite
 		}
 	}
 
-	function renderChunk(i:Int):FlxSprite {
+	function renderChunk(i:Int){
 		var chunk:FlxSprite = new FlxSprite(0, i * chunkHeight);
 		chunk.makeGraphic(waveWidth, chunkHeight, 0x00FFFFFF, true);
 		chunk.active = false;
@@ -152,8 +151,7 @@ class ChartWaveform extends FlxSprite
 			var maxR:Float = 0;
 
 			var i:Int = from;
-			while(i < to)
-			{
+			while(i < to){
 				var pos:Int = i * frameSize;
 				var l:Float = readSample(pos, bytesPerSample);
 				var r:Float = (channels >= 2) ? readSample(pos + bytesPerSample, bytesPerSample) : l;
@@ -177,7 +175,7 @@ class ChartWaveform extends FlxSprite
 
 		bitmap.unlock();
 		chunk.dirty = true;
-		
+
 		return chunk;
 	}
 

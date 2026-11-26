@@ -7,7 +7,7 @@ import funkin.objects.notes.Note;
 
 typedef BPMChangeEvent =
 {
-	var stepTime:Int;
+	var stepTime:Float;
 	var songTime:Float;
 	var bpm:Float;
 	@:optional var stepCrochet:Float;
@@ -124,40 +124,62 @@ class Conductor
 		return getStep(time)/4;
 	}
 
-	public static function getBeatRounded(time:Float):Int{
+	public static function getBeatRounded(time:Float):Int {
 		return Math.floor(getStepRounded(time)/4);
 	}
 
-	public static function mapBPMChanges(song:SwagSong)
-	{
-		bpmChangeMap = [];
-
+	public static function computeBPMMap(song:SwagSong):Array<BPMChangeEvent> {
+		var map:Array<BPMChangeEvent> = [];
 		var curBPM:Float = song.bpm;
-		var totalSteps:Int = 0;
-		var totalPos:Float = 0;
-		for (i in 0...song.notes.length)
-		{
-			if(song.notes[i].changeBPM && song.notes[i].bpm != curBPM)
-			{
-				curBPM = song.notes[i].bpm;
-				var event:BPMChangeEvent = {
-					stepTime: totalSteps,
-					songTime: totalPos,
-					bpm: curBPM,
-					stepCrochet: calculateCrochet(curBPM)/4
-				};
-				bpmChangeMap.push(event);
-			}
+		var lastStep:Float = 0;
+		var lastTime:Float = 0;
+		for(change in Song.collectBpmEvents(song.events)){
+			if(change.bpm == curBPM) continue;
 
-			var deltaSteps:Int = Math.round(getSectionBeats(song, i) * 4);
-			totalSteps += deltaSteps;
-			totalPos += ((60 / curBPM) * 1000 / 4) * deltaSteps;
+			var changeTime:Float = Math.max(change.time, lastTime);
+			lastStep += (changeTime - lastTime) / (calculateCrochet(curBPM) / 4);
+			lastTime = changeTime;
+			curBPM = change.bpm;
+
+			map.push({
+				stepTime: lastStep,
+				songTime: lastTime,
+				bpm: curBPM,
+				stepCrochet: calculateCrochet(curBPM) / 4
+			});
 		}
+		return map;
+	}
+
+	public static function stepToSecondsIn(map:Array<BPMChangeEvent>, initialBpm:Float, step:Float):Float {
+		var last:BPMChangeEvent = {
+			stepTime: 0,
+			songTime: 0,
+			bpm: initialBpm,
+			stepCrochet: calculateCrochet(initialBpm) / 4
+		};
+		for(change in map){
+			if(change.stepTime <= step)
+				last = change;
+		}
+		return last.songTime + (step - last.stepTime) * last.stepCrochet;
+	}
+
+	public static function mapBPMChanges(song:SwagSong){
+		bpmChangeMap = computeBPMMap(song);
 		Log.info("New BPM map BUDDY!");
 	}
 
-	static function getSectionBeats(song:SwagSong, section:Int)
-	{
+	public static function getBPMAtTime(time:Float, initialBpm:Float):Float {
+		var result:Float = initialBpm;
+		for(change in bpmChangeMap){
+			if(time >= change.songTime)
+				result = change.bpm;
+		}
+		return result;
+	}
+
+	static function getSectionBeats(song:SwagSong, section:Int){
 		var val:Null<Float> = null;
 		if(song.notes[section] != null) val = song.notes[section].sectionBeats;
 		return val != null ? val : 4;

@@ -386,7 +386,7 @@ class PhillyStreets extends BaseStage
 
 	function updateABotEye(finishInstantly:Bool = false)
 	{
-		if(PlayState.SONG.notes[Std.int(FlxMath.bound(curSection, 0, PlayState.SONG.notes.length - 1))].mustHitSection == true)
+		if(game.camTargetIndex != 0)
 			abot.lookRight();
 		else
 			abot.lookLeft();
@@ -582,6 +582,11 @@ class PhillyStreets extends BaseStage
 					gf.skipDance = false;
 				}
 		}
+	}
+
+	override function chartEventCalled(eventName:String, params:Array<Dynamic>, strumTime:Float)
+	{
+		if(eventName == 'Camera Focus') updateABotEye();
 	}
 
 	override function sectionHit()

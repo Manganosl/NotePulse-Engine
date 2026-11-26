@@ -12,6 +12,8 @@ import flixel.util.FlxSort;
 import flixel.input.keyboard.FlxKey;
 import openfl.events.KeyboardEvent;
 
+import funkin.backend.ChartEventParams;
+
 import haxe.Json;
 import funkin.objects.Character;
 
@@ -203,16 +205,13 @@ class EditorPlayState extends MusicBeatSubstate
 				for (i in 0...songEvent[1].length){
 					var evName:String = songEvent[1][i][0];
 					if(evName == "Modchart Event"){
-						var value1:String = songEvent[1][i][1];
-						if(value1 == null) continue;
-						var info = value1.split(',');
+						var info:Array<String> = ChartEventParams.normalize(ChartEventParams.get(evName), songEvent[1][i]);
 						final daBeat:Float = Conductor.getBeat(songEvent[0] + ClientPrefs.data.noteOffset);
-						var ease = FlxEase.linear;
-						if(info[4] != null) ease = LuaUtils.getTweenEaseByString(info[4]);
+						var ease = LuaUtils.getTweenEaseByString(info[4]);
 
 						switch(info[0]){
-							case "Ease": modManager.ease(info[1], daBeat, Std.parseFloat(info[2]), Std.parseFloat(info[3]), ease, Std.parseInt(info[5]), Std.parseInt(info[6]));
-							case "Set": modManager.set(info[1], daBeat, Std.parseFloat(info[3]), Std.parseInt(info[5]), Std.parseInt(info[6]));
+							case "Ease": modManager.ease(info[1], daBeat, Std.parseFloat(info[2]), Std.parseFloat(info[3]), ease, Std.parseInt(info[5]));
+							case "Set": modManager.set(info[1], daBeat, Std.parseFloat(info[3]), Std.parseInt(info[5]));
 						}	
 					}
 				}
@@ -245,6 +244,8 @@ class EditorPlayState extends MusicBeatSubstate
 			if(timerToStart < 0) startSong();
 		}
 		else Conductor.songPosition += elapsed * 1000 * playbackRate;
+
+		Conductor.bpm = Conductor.getBPMAtTime(Conductor.songPosition - ClientPrefs.data.noteOffset, PlayState.SONG.bpm);
 
 		if (unspawnNotes[0] != null)
 		{
@@ -423,11 +424,6 @@ class EditorPlayState extends MusicBeatSubstate
 	
 	override function sectionHit()
 	{
-		if (PlayState.SONG.notes[curSection] != null)
-		{
-			if (PlayState.SONG.notes[curSection].changeBPM)
-				Conductor.bpm = PlayState.SONG.notes[curSection].bpm;
-		}
 		super.sectionHit();
 	}
 
@@ -484,6 +480,7 @@ class EditorPlayState extends MusicBeatSubstate
 		noteKillOffset = Math.max(Conductor.stepCrochet, 350 / songSpeed * playbackRate);
 
 		var songData = PlayState.SONG;
+		Conductor.mapBPMChanges(songData);
 		Conductor.bpm = songData.bpm;
 
 		var boyfriendVocals:String = loadCharacterFile(PlayState.SONG.player1).vocals_file;
