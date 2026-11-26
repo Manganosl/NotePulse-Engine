@@ -558,28 +558,8 @@ class FunkinScript implements HscriptInterface {
 	//CALLBACKS FOR HSCRIPT
 
 	var _librariesAllowed:Bool = true;
-	function onImportFailed(cl:Array<String>, classAlias:Null<String>, ?isWildcard:Bool):Bool {
+	function onImportFailed(cl:Array<String>, classAlias:Null<String>):Bool {
 		if(!_librariesAllowed || cl == null || cl.length < 1) return false;
-
-		var wildcard:Bool = (isWildcard == true) || (cl[cl.length - 1] == "*");
-		if(wildcard){
-			var folders:Array<String> = [];
-			#if MODS_ALLOWED
-			if(modFolder != null && modFolder.length > 0) folders.push(modFolder);
-			if(Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0 && !folders.contains(Mods.currentModDirectory))
-				folders.push(Mods.currentModDirectory);
-			for(mod in Mods.getGlobalMods())
-				if(!folders.contains(mod)) folders.push(mod);
-			#end
-			if(folders.length < 1) folders.push("");
-
-			for(folder in folders){
-				if(_importWildcard(cl, 'source/', folder) || _importWildcard(cl, '', folder)){
-					return true;
-				}
-			}
-			return false;
-		}
 
 		var scriptPath:Null<String> = findSourceFile(cl.join("/"));
 		if(scriptPath == null) return false;
@@ -591,60 +571,11 @@ class FunkinScript implements HscriptInterface {
 			var importedExpr:Expr = parser.parseString(readFile(scriptPath), cl.join("/") + ".hx");
 			@:privateAccess interp.exprReturn(importedExpr);
 		} catch(e) {
-			Log.error('Error while importing "${cl.join(".")}"');
+			Log.error('Error while importing "${cl.join(".")}" from source/ ${Std.string(e)}');
 			return false;
 		}
 
 		return true;
-	}
-
-	function _importWildcard(cl:Array<String>, prefix:String, folder:String):Bool {
-		var parts:Array<String> = cl.copy();
-		if(parts.length > 0 && parts[parts.length - 1] == "*") parts.pop();
-
-		var relDir:String = parts.join("/");
-		var targetRel:String = prefix + relDir;
-		var dirPath:String = Paths.getScriptPath(targetRel, folder);
-
-		return _loadWildcardDir(dirPath, relDir);
-	}
-
-	function _loadWildcardDir(dir:String, relDir:String):Bool {
-		if(dir == null || dir.length == 0) return false;
-		var loadedAny:Bool = false;
-
-		#if sys
-		if(!sys.FileSystem.exists(dir) || !sys.FileSystem.isDirectory(dir)) return false;
-
-		var sep:String = (!dir.endsWith("/") && !dir.endsWith("\\")) ? "/" : "";
-
-		for(entry in sys.FileSystem.readDirectory(dir)){
-			var fullPath:String = dir + sep + entry;
-			var entryRel:String = (relDir.length > 0 ? relDir + "/" : "") + entry;
-
-			if(sys.FileSystem.isDirectory(fullPath)){
-				if(_loadWildcardDir(fullPath, entryRel)) loadedAny = true;
-			} else {
-				for(ext in SCRIPT_EXTENSIONS){
-					if(entry.endsWith('.$ext')){
-						if(!_importedPaths.contains(fullPath)){
-							_importedPaths.push(fullPath);
-							try {
-								parser.line = 1;
-								var importedExpr:Expr = parser.parseString(readFile(fullPath), entryRel);
-								@:privateAccess interp.exprReturn(importedExpr);
-								loadedAny = true;
-							} catch(e) {
-								Log.error('Error while importing wildcard "$entryRel": ${Std.string(e)}');
-							}
-						}
-						break;
-					}
-				}
-			}
-		}
-		#end
-		return loadedAny;
 	}
 
 	function findSourceFile(relPath:String):Null<String> {
