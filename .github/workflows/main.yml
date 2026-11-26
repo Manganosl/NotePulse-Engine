@@ -52,3 +52,68 @@ jobs:
         with:
           name: windowsBuild
           path: export/release/windows/bin
+
+  buildLinux:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            g++ \
+            libgl1-mesa-dev \
+            libx11-dev \
+            libxext-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libudev-dev \
+            libibus-1.0-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libpulse-dev \
+            libasound2-dev \
+            libvlc-dev \
+            libvlccore-dev \
+            vlc
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.7
+
+      - name: Setup Haxelib
+        run: |
+          mkdir -p ~/haxelib
+          haxelib setup ~/haxelib
+          haxelib install hxcpp --quiet
+          haxe -version
+
+      - name: Run Setup
+        run: |
+          haxe -cp ./setup -D analyzer-optimize -main Main --interp
+
+      - name: Build HXCPP & Lime
+        run: |
+          HXCPP_PATH=$(haxelib libpath hxcpp)
+          cd "$HXCPP_PATH/tools/hxcpp"
+          haxe compile.hxml
+          haxelib run lime rebuild linux -64
+
+      - name: Get Short SHA
+        uses: benjlevesque/short-sha@v3.0
+        id: short-sha
+
+      - name: Compile
+        run: |
+          haxelib run lime build linux -64 -D GIT_COMMIT=${{ steps.short-sha.outputs.sha }} --app-version="4.0.0-${{ github.run_id }}"
+
+      - name: Publish Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linuxBuild
+          path: export/release/linux/bin
