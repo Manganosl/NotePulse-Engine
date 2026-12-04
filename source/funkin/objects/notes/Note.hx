@@ -194,7 +194,8 @@ class Note extends ModchartNote {
 
 	private function get_strum():StrumNote {
 		if(playField == null) return null;
-		return playField.members[noteData];
+		var strum:StrumNote = playField.members[noteData];
+		return (strum != null && !strum.leaving) ? strum : null;
 	}
 
 	private function set_strum(value:StrumNote):StrumNote {
@@ -589,6 +590,8 @@ class Note extends ModchartNote {
 	}
 
 	override function draw() {
+		if(playField != null && playField.hideDraw) return;
+
 		if (isSustainNote && alpha > 0 && visible && strum != null && playField != null
 			&& createdFrom != null && createdFrom.modManager != null && playField.sustainSegments > 1){
 			drawSustain();

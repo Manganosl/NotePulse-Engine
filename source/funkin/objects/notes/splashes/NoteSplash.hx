@@ -49,6 +49,11 @@ class NoteSplash extends FunkinSprite {
 		//setupNoteSplash(x, y, 0);
 	}
 
+	override function draw() {
+		if(babyArrow != null && babyArrow.parentField != null && babyArrow.parentField.hideDraw) return;
+		super.draw();
+	}
+
 	override function destroy()
 	{
 		configs.clear();

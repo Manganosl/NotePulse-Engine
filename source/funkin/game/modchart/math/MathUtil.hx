@@ -1,6 +1,42 @@
 package funkin.game.modchart.math;
 
 class MathUtil {
+	inline public static function parabola(t:Float):Float
+		return t * t;
+
+	inline public static function cubic(t:Float):Float
+		return t * t * t;
+	
+	inline public static function exponential(t:Float):Float
+		return Math.exp(MathUtil.clamp(t, -20, 20)) - 1;
+
+	inline public static function logarithm(t:Float):Float
+		return (t < 0 ? -1 : 1) * Math.log(1 + Math.abs(t));
+
+	inline public static function root(t:Float):Float
+		return (t < 0 ? -1 : 1) * Math.sqrt(Math.abs(t));
+
+	inline public static function gaussian(t:Float):Float
+		return Math.exp(-t * t);
+
+	inline public static function hyperbola(t:Float):Float
+		return t == 0 ? 0 : MathUtil.clamp(1 / t, -10, 10);
+
+	inline public static function circle(t:Float):Float
+		return Math.sqrt(1 - MathUtil.clamp(t, -1, 1) * MathUtil.clamp(t, -1, 1));
+
+	inline public static function sigmoid(t:Float):Float
+		return 2 / (1 + Math.exp(-MathUtil.clamp(t, -20, 20))) - 1;
+
+	inline public static function catenary(t:Float):Float
+		return (Math.exp(MathUtil.clamp(t, -20, 20)) + Math.exp(-MathUtil.clamp(t, -20, 20))) / 2 - 1;
+
+	inline public static function sinc(t:Float):Float
+		return t == 0 ? 1 : Math.sin(t) / t;
+
+	inline public static function damped(t:Float):Float
+		return Math.exp(-Math.abs(t)) * Math.sin(t * Math.PI * 2);
+
 	inline public static function scale(x:Float, l1:Float, h1:Float, l2:Float, h2:Float):Float
 		return ((x - l1) * (h2 - l2) / (h1 - l1) + l2);
 

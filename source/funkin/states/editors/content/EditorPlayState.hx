@@ -199,8 +199,10 @@ class EditorPlayState extends MusicBeatSubstate
 		modManager = new ModManager(this);
 		modManager.registerDefaultModifiers();
 		modManager.registerScriptedModifiers();
+		ScrollVelocityEvent.apply(modManager, cast PlayState.SONG.events);
 
 		if(ChartEditorState.doModchartOnEditor){
+			modManager.chartEventOffset = true;
 			for (songEvent in PlayState.SONG.events){
 				for (i in 0...songEvent[1].length){
 					var evName:String = songEvent[1][i][0];
@@ -216,6 +218,7 @@ class EditorPlayState extends MusicBeatSubstate
 					}
 				}
 			}
+			modManager.chartEventOffset = false;
 		}
 
 		FlxG.stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyPress);
@@ -253,6 +256,7 @@ class EditorPlayState extends MusicBeatSubstate
 			if(songSpeed < 1) time /= songSpeed;
 			if(unspawnNotes[0].multSpeed < 1) time /= unspawnNotes[0].multSpeed;
 			if(unspawnNotes[0].modSpeed < 1) time /= unspawnNotes[0].modSpeed;
+			time = modManager.getSpawnTime(time);
 
 			while (unspawnNotes.length > 0 && unspawnNotes[0].strumTime - Conductor.songPosition < time)
 			{

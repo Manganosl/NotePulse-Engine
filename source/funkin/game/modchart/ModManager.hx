@@ -17,6 +17,7 @@ typedef Node = {
 class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 	public var doTraces:Bool = true;
 	public var swapPlayers:Bool = false;
+	public var chartEventOffset:Bool = false;
 
 	public function registerDefaultModifiers(){
 		var quickRegs:Array<Any> = [
@@ -40,7 +41,11 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 			PerspectiveModifier, 
 			SnapModifier,
 			SpiralModifier,
-			AccelModifier
+			AccelModifier,
+			SchmovinDrunkModifier,
+			WiggleModifier,
+			FieldModifier,
+			ScrollVelocityModifier
 		];
 		for (mod in quickRegs)
 			quickRegister(Type.createInstance(mod, [this]));
@@ -58,8 +63,17 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 		setValue("scaleX", 1, player);
 		setValue("scaleY", 1, player);
 		setValue("xmod", 1, player);
-		for(i in 0...PlayState.SONG.mania+1)
+		setValue("wiggleSpeed", Math.PI * 3, player);
+		setValue("scrollVelocity", 1, player);
+		setValue("scrollVelocityND", 1, player);
+		for(i in 0...PlayState.SONG.mania+1){
 			setValue('xmod$i', 1, player);
+			setValue('scale$i', 1, player);
+			setValue('scale${i}X', 1, player);
+			setValue('scale${i}Y', 1, player);
+			setValue('scrollVelocity$i', 1, player);
+			setValue('scrollVelocityND$i', 1, player);
+		}
 	}
 
 	public function registerPlayer(player:Int){
@@ -106,6 +120,13 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 
 	public var hasNodes:Bool = false;
 	public var reverseMod:ReverseModifier = null;
+	public var scrollVelocityMod:ScrollVelocityModifier = null;
+
+	public function addScrollVelocity(event:funkin.game.modchart.ScrollVelocityEvent.ScrollVelocityEventData):Void {
+		if (scrollVelocityMod != null)
+			scrollVelocityMod.addChartEvent(event);
+	}
+	public var scrollSpeed:Float = 1;
 
 	var nameCache:Map<String, String> = [];
 	var nameCacheSize:Int = 0;
@@ -132,6 +153,7 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 		timeline.addMod(modName);
 
 		if (modName == "reverse") reverseMod = Std.downcast(mod, ReverseModifier);
+		if (modName == "scrollvelocity") scrollVelocityMod = Std.downcast(mod, ScrollVelocityModifier);
 		mod.bind();
 
 		var order = mod.getOrder();
@@ -505,8 +527,15 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
     }
 
 	public inline function getVisPos(songPos:Float=0, strumTime:Float=0, songSpeed:Float=1){
+		scrollSpeed = songSpeed;
 		return -(0.45 * (songPos - strumTime) * songSpeed);
 	}
+
+	public function getScrollTimeDiff(data:Int, player:Int, tDiff:Float):Float
+		return scrollVelocityMod == null ? tDiff : scrollVelocityMod.getDistance(data, player, tDiff);
+
+	public function getSpawnTime(renderDistance:Float, ?time:Float):Float
+		return scrollVelocityMod == null ? renderDistance : scrollVelocityMod.getSpawnTime(renderDistance, time ?? Conductor.songPosition);
 	
 	public function getPos(time:Float, diff:Float, tDiff:Float, beat:Float, data:Int, player:Int, obj:FlxSprite, ?exclusions:Array<String>, ?pos:DrawInstruction):DrawInstruction
 	{
@@ -514,6 +543,14 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 			pos = new DrawInstruction();
 
 		if (!obj.active) return pos;
+
+		if (tDiff != 0 || diff != 0 || !(obj is StrumNote)) {
+			var scrolled = getScrollTimeDiff(data, player, tDiff);
+			if (scrolled != tDiff) {
+				diff += (scrolled - tDiff) * 0.45 * scrollSpeed;
+				tDiff = scrolled;
+			}
+		}
 
 		var base = PlayField.fields[player].members[data];
 		pos.x = base.x;

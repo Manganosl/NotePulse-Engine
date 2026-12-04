@@ -5,7 +5,7 @@ import funkin.backend.InputFormatter;
 import flixel.addons.display.FlxBackdrop;
 import flixel.addons.display.FlxGridOverlay;
 import funkin.objects.AttachedSprite;
-import funkin.objects.ControlsAlph;
+import funkin.objects.Alphabet;
 
 import flixel.input.keyboard.FlxKey;
 import flixel.input.gamepad.FlxGamepad;
@@ -25,10 +25,10 @@ class ControlsSubState extends MusicBeatSubstate {
 	var curOptionsValid:Array<Int>;
 
 	var bg:FlxSprite;
-	var grpDisplay:FlxTypedGroup<ControlsAlph>;
+	var grpDisplay:FlxTypedGroup<Alphabet>;
 	var grpBlacks:FlxTypedGroup<AttachedSprite>;
-	var grpOptions:FlxTypedGroup<ControlsAlph>;
-	var grpBinds:FlxTypedGroup<ControlsAlph>;
+	var grpOptions:FlxTypedGroup<Alphabet>;
+	var grpBinds:FlxTypedGroup<Alphabet>;
 	var selectSpr:AttachedSprite;
 
 	var descText:FlxText;
@@ -61,9 +61,9 @@ class ControlsSubState extends MusicBeatSubstate {
 		FlxTween.tween(grid, {alpha: 1}, 0.5, {ease: FlxEase.quadOut});
 		add(grid);
 
-		grpDisplay = new FlxTypedGroup<ControlsAlph>();
+		grpDisplay = new FlxTypedGroup<Alphabet>();
 		add(grpDisplay);
-		grpOptions = new FlxTypedGroup<ControlsAlph>();
+		grpOptions = new FlxTypedGroup<Alphabet>();
 		add(grpOptions);
 		grpBlacks = new FlxTypedGroup<AttachedSprite>();
 		add(grpBlacks);
@@ -73,7 +73,7 @@ class ControlsSubState extends MusicBeatSubstate {
 		selectSpr.alpha = 0.75;
 		selectSpr.scrollFactor.set();
 		add(selectSpr);
-		grpBinds = new FlxTypedGroup<ControlsAlph>();
+		grpBinds = new FlxTypedGroup<Alphabet>();
 		add(grpBinds);
 
 		controllerSpr = new FlxSprite(50, 140).loadGraphic(Paths.image('controllertype'), true, 82, 60);
@@ -83,7 +83,7 @@ class ControlsSubState extends MusicBeatSubstate {
 		controllerSpr.scrollFactor.set();
 		add(controllerSpr);
 
-		var text:ControlsAlph = new ControlsAlph(60, 90, 'CTRL', false);
+		var text:Alphabet = new Alphabet(60, 90, 'CTRL', false);
 		text.alignment = CENTERED;
 		text.scrollFactor.set();
 		text.setScale(0.4);
@@ -97,7 +97,7 @@ class ControlsSubState extends MusicBeatSubstate {
 		topBar.y = -210;
 		add(topBar);
 
-		var titleText:FlxText = new FlxText(0, 10, 1145, "Options > Controls", 32); //ControlsAlph(75, 45, title, true);
+		var titleText:FlxText = new FlxText(0, 10, 1145, "Options > Controls", 32); //Alphabet(75, 45, title, true);
 		titleText.alpha = 1;
 		titleText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		titleText.scrollFactor.set();
@@ -108,6 +108,7 @@ class ControlsSubState extends MusicBeatSubstate {
 		descText.scrollFactor.set();
 		add(descText);
 
+		Controls.instance.reloadJsonControls();
 		createTexts();
 	}
 
@@ -116,10 +117,10 @@ class ControlsSubState extends MusicBeatSubstate {
 	{
 		curOptions = [];
 		curOptionsValid = [];
-		grpDisplay.forEachAlive(function(text:ControlsAlph) text.destroy());
+		grpDisplay.forEachAlive(function(text:Alphabet) text.destroy());
 		grpBlacks.forEachAlive(function(black:AttachedSprite) black.destroy());
-		grpOptions.forEachAlive(function(text:ControlsAlph) text.destroy());
-		grpBinds.forEachAlive(function(text:ControlsAlph) text.destroy());
+		grpOptions.forEachAlive(function(text:Alphabet) text.destroy());
+		grpBinds.forEachAlive(function(text:Alphabet) text.destroy());
 		grpDisplay.clear();
 		grpBlacks.clear();
 		grpOptions.clear();
@@ -132,6 +133,7 @@ class ControlsSubState extends MusicBeatSubstate {
 		var uhhh:Array<Array<Dynamic>> = [];
 
 		for (k in ClientPrefs.keyBinds.keys()) {
+			if (Controls.customControls.exists(k) || k.startsWith('_')) continue;
 			var idxPage = Std.parseInt(k.split('_')[0]);
 			var nteIdx = Std.parseInt(k.split('_')[2]);
 			if (idxPage == curEKPage) {
@@ -175,6 +177,20 @@ class ControlsSubState extends MusicBeatSubstate {
 			[true, defaultKey]
 		];
 
+		var customs:Array<CustomControl> = Controls.instance.getCustomControls();
+		if (customs.length > 0) {
+			var groups:Array<String> = [];
+			for (c in customs) if (!groups.contains(c.group)) groups.push(c.group);
+
+			var customRows:Array<Dynamic> = [[true], [true, 'MOD CONTROLS']];
+			for (g in groups) {
+				customRows.push([true, g]);
+				for (c in customs)
+					if (c.group == g) customRows.push([true, c.display, c.name, c.display]);
+				customRows.push([true]);
+			}
+			optionsTemplate = optionsTemplate.slice(0, optionsTemplate.length - 3).concat(customRows).concat(optionsTemplate.slice(optionsTemplate.length - 3));
+		}
 		// end of template making
 
 		for (thing in optionsTemplate) {
@@ -192,7 +208,7 @@ class ControlsSubState extends MusicBeatSubstate {
 					var isDefaultKey:Bool = (option[1] == defaultKey);
 					var isDisplayKey:Bool = (isCentered && !isDefaultKey);
 
-					var text:ControlsAlph = new ControlsAlph(200, 300, option[1], !isDisplayKey);
+					var text:Alphabet = new Alphabet(200, 300, option[1], !isDisplayKey);
 					text.scrollFactor.set();
 					text.isMenuItem = true;
 					text.changeX = false;
@@ -220,13 +236,13 @@ class ControlsSubState extends MusicBeatSubstate {
 		updateText();
 	}
 
-	function addCenteredText(text:ControlsAlph, option:Array<Dynamic>, id:Int)
+	function addCenteredText(text:Alphabet, option:Array<Dynamic>, id:Int)
 	{
 		text.screenCenter(X);
 		text.y -= 55;
 		text.startPosition.y -= 55;
 	}
-	function addKeyText(text:ControlsAlph, option:Array<Dynamic>, id:Int)
+	function addKeyText(text:Alphabet, option:Array<Dynamic>, id:Int)
 	{
 		for (n in 0...2)
 		{
@@ -248,7 +264,7 @@ class ControlsSubState extends MusicBeatSubstate {
 				key = InputFormatter.getGamepadName((savKey[n] != null) ? savKey[n] : NONE);
 			}
 
-			var attach:ControlsAlph = new ControlsAlph(textX + 210, 248, key, false);
+			var attach:Alphabet = new Alphabet(textX + 210, 248, key, false);
 			attach.scrollFactor.set();
 			attach.isMenuItem = true;
 			attach.changeX = false;
@@ -275,7 +291,7 @@ class ControlsSubState extends MusicBeatSubstate {
 		}
 	}
 
-	function playstationCheck(alpha:ControlsAlph)
+	function playstationCheck(alpha:Alphabet)
 	{
 		if(onKeyboardMode) return;
 
@@ -287,7 +303,7 @@ class ControlsSubState extends MusicBeatSubstate {
 			switch(alpha.text)
 			{
 				case '[', ']': //Square and Triangle respectively
-					letter.image = 'ControlsAlpht_playstation';
+					letter.image = 'Alphabett_playstation';
 					letter.updateHitbox();
 					
 					letter.offset.x += 4;
@@ -298,8 +314,8 @@ class ControlsSubState extends MusicBeatSubstate {
 
 	function updateBind(num:Int, text:String)
 	{
-		var bind:ControlsAlph = grpBinds.members[num];
-		var attach:ControlsAlph = new ControlsAlph(350 + (num % 2) * 300, 248, text, false);
+		var bind:Alphabet = grpBinds.members[num];
+		var attach:Alphabet = new Alphabet(350 + (num % 2) * 300, 248, text, false);
 		attach.isMenuItem = true;
 		attach.scrollFactor.set();
 		attach.changeX = false;
@@ -322,8 +338,8 @@ class ControlsSubState extends MusicBeatSubstate {
 	var binding:Bool = false;
 	var holdingEsc:Float = 0;
 	var bindingBlack:FlxSprite;
-	var bindingText:ControlsAlph;
-	var bindingText2:ControlsAlph;
+	var bindingText:Alphabet;
+	var bindingText2:Alphabet;
 
 	var timeForMoving:Float = 0.1;
 	override function update(elapsed:Float)
@@ -368,11 +384,11 @@ class ControlsSubState extends MusicBeatSubstate {
 					FlxTween.tween(bindingBlack, {alpha: 0.6}, 0.35, {ease: FlxEase.linear});
 					add(bindingBlack);
 
-					bindingText = new ControlsAlph(FlxG.width / 2, 160, "Rebinding " + options[curOptions[curSelected]][3], false);
+					bindingText = new Alphabet(FlxG.width / 2, 160, "Rebinding " + options[curOptions[curSelected]][3], false);
 					bindingText.alignment = CENTERED;
 					add(bindingText);
 					
-					bindingText2 = new ControlsAlph(FlxG.width / 2, 340, "Hold ESC to Cancel\nHold Backspace to Delete", true);
+					bindingText2 = new Alphabet(FlxG.width / 2, 340, "Hold ESC to Cancel\nHold Backspace to Delete", true);
 					bindingText2.alignment = CENTERED;
 					add(bindingText2);
 
@@ -549,18 +565,18 @@ class ControlsSubState extends MusicBeatSubstate {
 		if(num < 3) addNum = 3 - num;
 		else if(num > lastID - 4) addNum = (lastID - 4) - num;
 
-		grpDisplay.forEachAlive(function(item:ControlsAlph) {
+		grpDisplay.forEachAlive(function(item:Alphabet) {
 			item.targetY = item.ID - num - addNum;
 		});
 
-		grpOptions.forEachAlive(function(item:ControlsAlph)
+		grpOptions.forEachAlive(function(item:Alphabet)
 		{
 			item.targetY = item.ID - num - addNum;
 			item.alpha = (item.ID - num == 0) ? 1 : 0.6;
 		});
-		grpBinds.forEachAlive(function(item:ControlsAlph)
+		grpBinds.forEachAlive(function(item:Alphabet)
 		{
-			var parent:ControlsAlph = grpOptions.members[item.ID];
+			var parent:Alphabet = grpOptions.members[item.ID];
 			item.targetY = parent.targetY;
 			item.alpha = parent.alpha;
 		});

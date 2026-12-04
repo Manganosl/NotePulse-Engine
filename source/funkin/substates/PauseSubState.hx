@@ -51,7 +51,6 @@ class PauseSubState extends MusicBeatSubstate
 	var loadAlphaTween:FlxTween;
 	var EventTextTween:FlxTween;
 	var loadTextTween:FlxTween;
-	var backdrop:flixel.addons.display.FlxBackdrop;
 
 	public static var finishCallback:Void->Void;
 	private var leTween:FlxTween = null;
@@ -104,17 +103,12 @@ class PauseSubState extends MusicBeatSubstate
 
 		FlxG.sound.list.add(pauseMusic);
 
-		/*var bg:FlxSprite = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+		var bg:FlxSprite = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
 		bg.scale.set(FlxG.width, FlxG.height);
 		bg.updateHitbox();
-		bg.alpha = 0;
+		bg.alpha = 0.4;
 		bg.scrollFactor.set();
-		add(bg);*/
-
-		backdrop = new flixel.addons.display.FlxBackdrop(Paths.image('grid'));
-		backdrop.velocity.set(50, 30);
-		backdrop.alpha = 0;
-		add(backdrop);	
+		add(bg);
 
 		var levelInfo:FlxText = new FlxText(20, 15, 0, PlayState.SONG.song, 32);
 		levelInfo.scrollFactor.set();
@@ -159,7 +153,6 @@ class PauseSubState extends MusicBeatSubstate
 		levelDifficulty.x = FlxG.width - (levelDifficulty.width + 20);
 		blueballedTxt.x = FlxG.width - (blueballedTxt.width + 20);
 
-		FlxTween.tween(backdrop, {alpha: 0.6}, 0.4, {ease: FlxEase.quartInOut});
 		FlxTween.tween(levelInfo, {alpha: 1, y: 20}, 0.4, {ease: FlxEase.quartInOut, startDelay: 0.3});
 		FlxTween.tween(levelDifficulty, {alpha: 1, y: levelDifficulty.y + 5}, 0.4, {ease: FlxEase.quartInOut, startDelay: 0.5});
 		FlxTween.tween(blueballedTxt, {alpha: 1, y: blueballedTxt.y + 5}, 0.4, {ease: FlxEase.quartInOut, startDelay: 0.7});
@@ -204,9 +197,6 @@ class PauseSubState extends MusicBeatSubstate
 			pauseMusic.volume += 0.01 * elapsed;
 
 		super.update(elapsed);
-
-		velXtra = CoolUtil.fpsLerp(velXtra, 0, 0.1);
-		backdrop.velocity.set(50, 30+velXtra);
 
 		if(controls.BACK)
 		{
@@ -366,15 +356,6 @@ class PauseSubState extends MusicBeatSubstate
 					FlxG.camera.followLerp = 0;
 			}
 		}
-
-		for (item in grpMenuShit.members)
-		{
-			if(item == skipTimeTracker && item.targetY == 0)
-			{
-				var lerpVal:Float = Math.exp(-elapsed * 9.6);
-            	item.x = FlxMath.lerp(10, item.x, lerpVal);
-			}
-		}
 	}
 
 	function deleteSkipTimeText()
@@ -410,23 +391,17 @@ class PauseSubState extends MusicBeatSubstate
 		super.destroy();
 	}
 
-	var velXtra:Float = 0;
-
 	function changeSelection(change:Int = 0):Void
 	{
 		curSelected += change;
-		if (change == -1) velXtra += 450;
-		else if (change == 1) velXtra += -450;
 
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 
 		if (curSelected < 0){
 			curSelected = menuItems.length - 1;
-			velXtra -= 1500;
 		}
 		if (curSelected >= menuItems.length){
 			curSelected = 0;
-			velXtra += 1500;
 		}
 
 		var bullShit:Int = 0;
@@ -438,7 +413,6 @@ class PauseSubState extends MusicBeatSubstate
 
 			item.alpha = 0.6;
 			// item.setGraphicSize(Std.int(item.width * 0.8));
-			if (!Alphabet.centeredChangeX) Alphabet.centeredChangeX = true;
 
 			if (item.targetY == 0)
 			{
@@ -447,7 +421,6 @@ class PauseSubState extends MusicBeatSubstate
 
 				if(item == skipTimeTracker)
 				{
-					Alphabet.centeredChangeX = false;
 					curTime = Math.max(0, Conductor.songPosition);
 					updateSkipTimeText();
 				}
@@ -466,7 +439,7 @@ class PauseSubState extends MusicBeatSubstate
 		}
 
 		for (i in 0...menuItems.length) {
-			var item = new Alphabet(90, 320, menuItems[i], true, true);
+			var item = new Alphabet(90, 320, menuItems[i], true);
 			item.isMenuItem = true;
 			item.targetY = i;
 			grpMenuShit.add(item);

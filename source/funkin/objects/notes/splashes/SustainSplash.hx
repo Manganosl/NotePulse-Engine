@@ -98,6 +98,11 @@ class SustainSplash extends FunkinSprite {
 		}
 	}
 
+	override public function draw() {
+		if(strum != null && strum.parentField != null && strum.parentField.hideDraw) return;
+		super.draw();
+	}
+
 	override public function update(elapsed:Float) {
 		super.update(elapsed);
 		updatedThisFrame = false;

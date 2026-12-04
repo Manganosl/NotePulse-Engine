@@ -199,9 +199,21 @@ class ClientPrefs {
 		while(gamepadBind != null && gamepadBind.contains(NONE)) gamepadBind.remove(NONE);
 	}
 
-	public static function loadDefaultKeys() {
-		defaultKeys = keyBinds.copy();
-		defaultButtons = gamepadBinds.copy();
+	public static function loadDefaultKeys(){
+		defaultKeys = [for (k => v in keyBinds) k => v.copy()];
+		defaultButtons = [for (k => v in gamepadBinds) k => v.copy()];
+	}
+
+	public static function getSavedKeys(name:String):Null<Array<FlxKey>> {
+		if (FlxG.save == null || FlxG.save.data == null || FlxG.save.data.keyBinds == null) return null;
+		var saved:Map<String, Array<FlxKey>> = FlxG.save.data.keyBinds;
+		return saved.exists(name) ? saved.get(name).copy() : null;
+	}
+
+	public static function getSavedButtons(name:String):Null<Array<FlxGamepadInputID>> {
+		if (FlxG.save == null || FlxG.save.data == null || FlxG.save.data.gamepadBinds == null) return null;
+		var saved:Map<String, Array<FlxGamepadInputID>> = FlxG.save.data.gamepadBinds;
+		return saved.exists(name) ? saved.get(name).copy() : null;
 	}
 
 	public static function saveSettings() {
@@ -209,8 +221,21 @@ class ClientPrefs {
 			Reflect.setField(FlxG.save.data, key, Reflect.field(data, key));
 		}
 
-		FlxG.save.data.keyBinds = keyBinds;
-		FlxG.save.data.gamepadBinds = gamepadBinds;
+		var savedKeys:Map<String, Array<FlxKey>> = [];
+		if(FlxG.save.data.keyBinds != null){
+			var old:Map<String, Array<FlxKey>> = FlxG.save.data.keyBinds;
+			for(key => v in old) savedKeys.set(key, v);
+		}
+		for(key => v in keyBinds) if(!key.startsWith('_')) savedKeys.set(key, v);
+		FlxG.save.data.keyBinds = savedKeys;
+
+		var savedButtons:Map<String, Array<FlxGamepadInputID>> = [];
+		if(FlxG.save.data.gamepadBinds != null) {
+			var old:Map<String, Array<FlxGamepadInputID>> = FlxG.save.data.gamepadBinds;
+			for(key => v in old) savedButtons.set(key, v);
+		}
+		for(key => v in gamepadBinds) if(!key.startsWith('_')) savedButtons.set(key, v);
+		FlxG.save.data.gamepadBinds = savedButtons;
 
 		FlxG.save.flush();
 		FlxG.log.add("Settings saved!");

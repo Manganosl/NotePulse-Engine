@@ -18,7 +18,6 @@ class Alphabet extends FlxSpriteGroup
 	public var targetY:Int = 0;
 	public var changeX:Bool = true;
 	public var changeY:Bool = true;
-	public static var centeredChangeX:Bool = true;
 
 	public var alignment(default, set):Alignment = LEFT;
 	public var scaleX(default, set):Float = 1;
@@ -26,11 +25,9 @@ class Alphabet extends FlxSpriteGroup
 	public var rows:Int = 0;
 
 	public var distancePerItem:FlxPoint = new FlxPoint(20, 120);
-	public var startPosition:FlxPoint = new FlxPoint(0, 0);
+	public var startPosition:FlxPoint = new FlxPoint(0, 0); //for the calculations
 
-	public var isCentered:Bool = false;
-
-	public function new(x:Float, y:Float, text:String = "", ?bold:Bool = true, ?isCentered:Bool = false)
+	public function new(x:Float, y:Float, text:String = "", ?bold:Bool = true)
 	{
 		super(x, y);
 
@@ -38,7 +35,6 @@ class Alphabet extends FlxSpriteGroup
 		this.startPosition.y = y;
 		this.bold = bold;
 		this.text = text;
-		this.isCentered = isCentered;
 	}
 
 	public function setAlignmentFromString(align:String)
@@ -75,7 +71,7 @@ class Alphabet extends FlxSpriteGroup
 				default:
 					newOffset = 0;
 			}
-
+	
 			letter.offset.x -= letter.alignOffset;
 			letter.alignOffset = newOffset * scale.x;
 			letter.offset.x += letter.alignOffset;
@@ -163,54 +159,31 @@ class Alphabet extends FlxSpriteGroup
 		}
 	}
 
-	public static var lerpSelected:Float = 0;
-override function update(elapsed:Float)
-{
-    if (isMenuItem)
-    {
-        var lerpVal:Float = Math.exp(-elapsed * 9.6);
+	override function update(elapsed:Float)
+	{
+		if (isMenuItem)
+		{
+			var lerpVal:Float = Math.exp(-elapsed * 9.6);
+			if(changeX)
+				x = FlxMath.lerp((targetY * distancePerItem.x) + startPosition.x, x, lerpVal);
+			if(changeY)
+				y = FlxMath.lerp((targetY * 1.3 * distancePerItem.y) + startPosition.y, y, lerpVal);
+		}
+		super.update(elapsed);
+	}
 
-        // Target Y position, like your updateTexts()
-        var targetPosY:Float = ((FlxG.height - 120) / 2) + ((targetY - lerpSelected) * 135);
-        
-        // Smooth Y movement
-        y = FlxMath.lerp(targetPosY, y, lerpVal);
+	public function snapToPosition()
+	{
+		if (isMenuItem)
+		{
+			if(changeX)
+				x = (targetY * distancePerItem.x) + startPosition.x;
+			if(changeY)
+				y = (targetY * 1.3 * distancePerItem.y) + startPosition.y;
+		}
+	}
 
-        if (isCentered && centeredChangeX)
-        {
-            var targetPosX:Float = (FlxG.width - this.width) / 2;
-            x = FlxMath.lerp(targetPosX, x, lerpVal);
-        }
-        else
-        {
-            var offsetX:Float = (20 + (Math.abs(Math.cos((targetPosY + (135 / 2) - ((FlxG.camera.scroll.y * scrollFactor.y) + (FlxG.height / 2))) / (FlxG.height * 1.25) * Math.PI)) * 150));
-            x = FlxMath.lerp(offsetX, x, lerpVal);
-        }
-    }
-    super.update(elapsed);
-}
-
-
-public function snapToPosition()
-{
-    if (isMenuItem)
-    {
-        y = ((FlxG.height - 120) / 2) + ((targetY - lerpSelected) * 135);
-
-        if (isCentered && centeredChangeX)
-        {
-            x = (FlxG.width - this.width) / 2;
-        }
-        else
-        {
-            x = (20 + (Math.abs(Math.cos((y + (135 / 2) - ((FlxG.camera.scroll.y * scrollFactor.y) + (FlxG.height / 2))) / (FlxG.height * 1.25) * Math.PI)) * 150));
-        }
-    }
-}
-
-
-
-	private static var Y_PER_ROW:Float = 100;
+	private static var Y_PER_ROW:Float = 85;
 
 	private function createLetters(newText:String)
 	{
@@ -221,6 +194,7 @@ public function snapToPosition()
 		rows = 0;
 		for (character in newText.split(''))
 		{
+			
 			if(character != '\n')
 			{
 				var spaceChar:Bool = (character == " " || (bold && character == "_"));
@@ -247,7 +221,7 @@ public function snapToPosition()
 					letter.rowWidth = 0;
 
 					letter.setupAlphaCharacter(xPos, rows * Y_PER_ROW * scale.y, character, bold);
-					@:privateAccess letter.parent = this;
+					//@:privateAccess letter.parent = this;
 
 					letter.row = rows;
 					var off:Float = 0;
@@ -274,18 +248,6 @@ public function snapToPosition()
 		if(letters.length > 0) rows++;
 	}
 }
-
-
-
-///////////////////////////////////////////
-// ALPHABET LETTERS, SYMBOLS AND NUMBERS //
-///////////////////////////////////////////
-
-/*enum LetterType
-{
-	ALPHABET;
-	NUMBER_OR_SYMBOL;
-}*/
 
 typedef Letter = {
 	?anim:Null<String>,

@@ -141,6 +141,9 @@ class AlphaModifier extends NoteModifier
 
 	override function shouldExecute(player:Int, val:Float) return true;
 
+	override function getAliases():Map<String, String>
+		return ["vanish" => "randomVanish", "hideStealthGlow" => "dontUseStealthGlow"];
+
 	override function getPos(time:Float, visualDiff:Float, timeDiff:Float, beat:Float, pos:DrawInstruction, data:Int, player:Int, obj:FlxSprite):DrawInstruction{
 		if(!Std.isOfType(obj, StrumNote)){
 			var column = data;
@@ -174,12 +177,11 @@ class AlphaModifier extends NoteModifier
 	}
 
 	override function updateReceptor(beat:Float, receptor:StrumNote, pos:DrawInstruction, player:Int){
-		if(receptor.parentField != null){
+		if(receptor.parentField != null && !receptor.leaving){
 			@:privateAccess
-			var mesh = receptor.parentField.notePathMeshes.get(receptor.noteData);
+			var mesh = receptor.parentField.notePathMeshes.get(receptor.noteData); // Everyone loves crashes
 			if(mesh != null){
-				receptor.parentField.notePathGroup.members[receptor.noteData].alphaMult =
-					(1 - subVal(sPathAlpha, player)) * (1 - colVal(cPathAlpha, receptor.noteData, player));
+				mesh.alphaMult = (1 - subVal(sPathAlpha, player)) * (1 - colVal(cPathAlpha, receptor.noteData, player));
 			}
 		}
 	}

@@ -1,6 +1,5 @@
 package funkin.states;
 
-import flixel.addons.display.FlxBackdrop;
 import flixel.FlxObject;
 import flixel.effects.FlxFlicker;
 import lime.app.Application;
@@ -20,11 +19,9 @@ class MainMenuState extends MusicBeatState
 	public static var curColumn:MainMenuColumn = CENTER;
 	var allowMouse:Bool = true; //Turn this off to block mouse movement in menus
 
-	var backdrop:FlxBackdrop;
 	var menuItems:FlxTypedGroup<FlxSprite>;
 	var leftItem:FlxSprite;
 	var rightItem:FlxSprite;
-	var topBar:FlxSprite;
 	var descText:FlxText;
 
 	//Centered/Text options
@@ -71,12 +68,6 @@ class MainMenuState extends MusicBeatState
 		bg.screenCenter();
 		add(bg);
 
-		backdrop = new FlxBackdrop(Paths.image('grid'));
-		backdrop.velocity.set(50, 30);
-		backdrop.scrollFactor.set(2, 2);
-		backdrop.alpha = 0.4;
-		add(backdrop);	
-
 		camFollow = new FlxObject(0, 0, 1, 1);
 		add(camFollow);
 
@@ -107,28 +98,12 @@ class MainMenuState extends MusicBeatState
 			rightItem = createMenuItem(rightOption, FlxG.width - 60, 490);
 			rightItem.x -= rightItem.width;
 		}
-
-		topBar = new FlxSprite().makeGraphic(FlxG.width, 325, 0xff000000);
-		topBar.antialiasing = ClientPrefs.data.antialiasing;
-		topBar.screenCenter();
-		topBar.scrollFactor.set();
-		topBar.alpha = 0.5;
-		topBar.y = -210;
-		add(topBar);
-
-		var titleText:FlxText = new FlxText(0, 10, 1145, "Main Menu", 32);
-		titleText.alpha = 1;
-		titleText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		titleText.scrollFactor.set();
-		add(titleText);
 	
-		if (DiscordClient.user != null)
-			descText = new FlxText(0, 50, 1180, "Connected to discord - " + DiscordClient.user.globalName + " (" + DiscordClient.user.username + 
-			")\nNotePulse Engine " + (Main.GIT_COMMIT != null ? "- Commit " + Main.GIT_COMMIT : "v" + Main.npeVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 15);
-		else
-			descText = new FlxText(0, 50, 1180, "NotePulse Engine " + (Main.GIT_COMMIT != null ? "Commit " + Main.GIT_COMMIT : "v" + Main.npeVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 15);
-		descText.setFormat(Paths.font("vcr.ttf"), 15, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		descText = new FlxText(12, 0, 1180, "NotePulse Engine " + (Main.GIT_COMMIT != null ? "Commit " + Main.GIT_COMMIT : "v" + Main.npeVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 16);
+		descText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		descText.scrollFactor.set();
+		descText.borderSize = 1.5;
+		descText.y = FlxG.height - descText.height - 12;
 		add(descText);
 		
 		changeItem();
@@ -139,7 +114,7 @@ class MainMenuState extends MusicBeatState
 		openTopSubState(quickPanel);
 
 		FlxTween.cancelTweensOf(Main.fpsVar, ["y"]);
-		FlxTween.tween(Main.fpsVar, {y: 125}, 1, {ease: FlxEase.circOut});
+		FlxTween.tween(Main.fpsVar, {y: 10}, 1, {ease: FlxEase.circOut});
 
 		FlxG.camera.follow(camFollow, null, 0.15);
 	}
@@ -355,7 +330,6 @@ class MainMenuState extends MusicBeatState
 
 	override function closeSubState(){
 		selectedSomethin = false;
-		backdrop.visible = true;
 		super.closeSubState();
 	}
 

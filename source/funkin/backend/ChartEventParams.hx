@@ -11,6 +11,7 @@ enum ChartParamType
 	TFloat(min:Float, max:Float, step:Float, precision:Int);
 	TString;
 	TPlayer;
+	TPlayerAll;
 	TDropDown(choices:Array<String>);
 	TColor;
 }
@@ -143,6 +144,9 @@ class ChartEventParams {
 
 			case 'player':
 				return TPlayer;
+
+			case 'playerall':
+				return TPlayerAll;
 
 			case 'dropdown':
 				return TDropDown(parseQuoted(inner));
@@ -294,6 +298,17 @@ class ChartEventParams {
 			makeParam('Offset Y', 'Float(-9999, 9999, 1, 2)', '0')
 		]);
 		addEvent('Change BPM', [makeParam('BPM', 'Float(1, 999, 1, 3)', '120')]);
+		addEvent('Scroll Velocity', [
+			makeParam('Velocity', 'Float(-10, 999, 0.1, 2)', '1'),
+			makeParam('Duration (steps)', 'Float(0, 999, 0.5, 2)', '4'),
+			makeParam('Ease', "DropDown(['linear', 'INSTANT', 'sine', 'quad', 'cube', 'quart', 'quint', 'expo', 'smoothStep', 'smootherStep', 'elastic', 'back', 'bounce', 'circ'])", 'linear'),
+			makeParam('Ease Direction', "DropDown(['In', 'Out', 'InOut'])", 'In'),
+			makeParam('Use Start Velocity', 'Bool', 'false'),
+			makeParam('Start Velocity', 'Float(-10, 999, 0.1, 2)', '1'),
+			makeParam('Target Strumline', 'PlayerAll', '-1'),
+			makeParam('Column (-1 = all)', 'Int(-1, 99, 1)', '-1'),
+			makeParam('Non Destructive', 'Bool', 'false')
+		]);
 	}
 
 	public static function playerNames():Array<String> {
@@ -359,6 +374,12 @@ class ChartEventParams {
 					return '0';
 				return Std.string(value);
 
+			case TPlayerAll:
+				var value:Null<Int> = Std.parseInt(raw);
+				if(value == null || value < 0)
+					return '-1';
+				return Std.string(value);
+
 			case TFloat(_, _, _, _):
 				var value:Float = Std.parseFloat(raw);
 				if(Math.isNaN(value))
@@ -422,6 +443,20 @@ class ChartEventParams {
 				if(value == null)
 					return defaultOf(param);
 				return Std.string(value);
+
+			case TPlayerAll:
+				var low:String = raw.toLowerCase();
+				if(low == 'all' || low == 'both')
+					return '-1';
+				if(low == 'player')
+					return '1';
+
+				var value:Null<Int> = Std.parseInt(raw);
+				if(value != null)
+					return Std.string(value < 0 ? -1 : value);
+
+				var named:String = sanitize({name: param.name, type: TPlayer, defaultValue: '-1'}, raw);
+				return named;
 
 			case TDropDown(choices):
 				for(choice in choices){
@@ -565,7 +600,7 @@ class ChartEventParams {
 		switch(param.type){
 			case TBool:
 				return clean == 'true';
-			case TInt(_, _, _), TPlayer:
+			case TInt(_, _, _), TPlayer, TPlayerAll:
 				return Std.parseInt(clean);
 			case TFloat(_, _, _, _):
 				return Std.parseFloat(clean);
@@ -579,7 +614,7 @@ class ChartEventParams {
 		switch(param.type){
 			case TBool:
 				return clean == 'true';
-			case TInt(_, _, _), TPlayer:
+			case TInt(_, _, _), TPlayer, TPlayerAll:
 				return Std.parseInt(clean);
 			case TFloat(_, _, _, precision):
 				var factor:Float = Math.pow(10, precision);

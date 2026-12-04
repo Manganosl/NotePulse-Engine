@@ -6,6 +6,8 @@ import funkin.game.modchart.events.BaseEvent;
 class EventTimeline {
     public var modEvents:Map<String, Array<ModEvent>> = [];
     public var events:Array<BaseEvent> = [];
+    public var velocityEvents:Array<ModEvent> = [];
+    public var velocityRevision:Int = 0;
 
     var schedules:Array<Array<ModEvent>> = [];
 
@@ -26,6 +28,13 @@ class EventTimeline {
     }
 
     public function addEvent(event:BaseEvent){
+        if ((event is ModEvent)){
+            var modEvent:ModEvent = cast event;
+            if (StringTools.startsWith(modEvent.modName, 'scrollvelocity')){
+                velocityEvents.push(modEvent);
+                velocityRevision++;
+            }
+        }
         if (updating){
             pending.push(event);
             return;

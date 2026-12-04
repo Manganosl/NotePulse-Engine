@@ -3,6 +3,8 @@ package funkin.objects.notes;
 import flixel.FlxBasic;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
+import flixel.input.keyboard.FlxKey;
+import flixel.input.gamepad.FlxGamepadInputID;
 
 import funkin.backend.InputFormatter;
 import funkin.backend.ExtraKeysHandler;
@@ -66,6 +68,135 @@ class StrumNote extends FunkinSprite {
 		return inControl = value;
 	}
 
+	public var controls(default, set):Array<String> = [];
+	public var holding:Bool = false;
+	public var leaving:Bool = false;
+	public var bindVersion(default, null):Int = 0;
+
+	public dynamic function onBindChanged(strum:StrumNote):Void {}
+
+	static var privateCount:Int = 0;
+	var privateControl:String = null;
+	function set_controls(value:Array<String>):Array<String> {
+		controls = (value != null) ? value : [];
+		if(parentField != null && parentField.keysArray != null && noteData < parentField.keysArray.length)
+			parentField.keysArray[noteData] = controls.length > 0 ? controls[0] : null;
+		bindVersion++;
+		releaseInput();
+		if(onBindChanged != null) onBindChanged(this);
+		return controls;
+	}
+
+	public function defaultControl():String {
+		var mania:Int = 3;
+		if(parentField != null) mania = parentField.keyCount - 1;
+		else if(PlayState.SONG != null) mania = PlayState.SONG.mania;
+		return mania + '_key_' + noteData;
+	}
+
+	public function setControls(names:Dynamic):Bool {
+		var list:Array<String> = [];
+		if(Std.isOfType(names, Array)) {
+			for(n in cast(names, Array<Dynamic>)) list.push(n.trim().toLowerCase().replace(' ', '_'));
+		} else if(names != null) list.push(names.trim().toLowerCase().replace(' ', '_'));
+
+		list = list.filter(function(name:String){
+			return Controls.instance.keyboardBinds.exists(name) || Controls.instance.gamepadBinds.exists(name);
+		});
+		if(list.length < 1) return false;
+		controls = list;
+		return true;
+	}
+
+	public function setControl(name:String):Bool
+		return setControls(name);
+
+	public function resetKeys():Void
+		controls = [defaultControl()];
+
+	public function getKeys():Array<FlxKey> {
+		var out:Array<FlxKey> = [];
+		for(ctrl in controls) {
+			var keys = Controls.instance.keyboardBinds.get(ctrl);
+			if(keys != null) for(key in keys) if(!out.contains(key)) out.push(key);
+		}
+		return out;
+	}
+
+	public function getButtons():Array<FlxGamepadInputID> {
+		var out:Array<FlxGamepadInputID> = [];
+		for(ctrl in controls){
+			var buttons = Controls.instance.gamepadBinds.get(ctrl);
+			if(buttons != null) for(btn in buttons) if(!out.contains(btn)) out.push(btn);
+		}
+		return out;
+	}
+
+	public function hasKey(key:FlxKey):Bool {
+		if(leaving || key == FlxKey.NONE) return false;
+		for(ctrl in controls) {
+			var keys = Controls.instance.keyboardBinds.get(ctrl);
+			if(keys != null) for(k in keys) if(k == key) return true;
+		}
+		return false;
+	}
+
+	function checkPrivateControl():String {
+		if(privateControl == null){
+			privateControl = '_strum' + (privateCount++);
+			Controls.instance.setPrivate(privateControl, getKeys(), getButtons());
+		}
+		return privateControl;
+	}
+
+	public function setKeys(keys:Dynamic):Void {
+		if(keys == null) { resetKeys(); return; }
+		var name:String = checkPrivateControl();
+		Controls.instance.keyboardBinds.set(name, Controls.parseKeys(keys));
+		controls = [name];
+	}
+
+	public function setKey(key:Dynamic, ?slot:Int = -1):Void {
+		var parsed:FlxKey = Controls.parseKey(key);
+		if(slot < 0){
+			setKeys([parsed]);
+			return;
+		}
+		var arr:Array<FlxKey> = getKeys();
+		while(arr.length <= slot) arr.push(FlxKey.NONE);
+		arr[slot] = parsed;
+		setKeys(arr);
+	}
+
+	public function setButtons(buttons:Dynamic):Void {
+		var name:String = checkPrivateControl();
+		Controls.instance.gamepadBinds.set(name, Controls.parseButtons(buttons));
+		controls = [name];
+	}
+
+	function releaseInput():Void {
+		holding = false;
+		if(!inControl || cpuControlled) return;
+		if(animation == null || animation.curAnim == null || animation.curAnim.name == 'static') return;
+		playAnim('static', true);
+		resetAnim = 0;
+		if(sustainSplash != null && sustainSplash.animation != null && sustainSplash.animation.curAnim != null && sustainSplash.animation.curAnim.name != 'splash')
+			sustainSplash.hide(true);
+	}
+
+	public function keyJustPressed():Bool {
+		for(c in controls) if(Controls.instance.justPressed(c)) return true;
+		return false;
+	}
+	public function keyPressed():Bool {
+		for(c in controls) if(Controls.instance.pressed(c)) return true;
+		return false;
+	}
+	public function keyJustReleased():Bool {
+		for(c in controls) if(Controls.instance.justReleased(c)) return true;
+		return false;
+	}
+
 	public var useRGBShader:Bool = true;
 	public function new(x:Float, y:Float, leData:Int, player:Int, ?field:PlayField) {
 		if(field != null) this.parentField = field;
@@ -104,6 +235,7 @@ class StrumNote extends FunkinSprite {
 		if(Paths.fileExists('images/$customSkin.png', IMAGE)) skin = customSkin;
 
 		texture = skin; //Load texture and anims
+		controls = [defaultControl()];
 		scrollFactor.set();
 		sustainSplash = new SustainSplash(this);
 	}
@@ -175,6 +307,46 @@ class StrumNote extends FunkinSprite {
 		{
 			playAnim(lastAnim, true);
 		}
+	}
+
+	function refreshRGB():Void {
+		var mania:Int = parentField != null ? parentField.keyCount - 1 : (PlayState.SONG != null ? PlayState.SONG.mania : 3);
+		var index:Int = getIndex(mania, noteData);
+		var arr:Array<FlxColor> = PlayState.isPixelStage ? ClientPrefs.data.arrowRGBPixel[index] : ClientPrefs.data.arrowRGB[index];
+		@:bypassAccessor
+		{
+			rgbShader.r = arr[0];
+			rgbShader.g = arr[1];
+			rgbShader.b = arr[2];
+		}
+	}
+
+	public function relane(lane:Int, oldCount:Int):Void {
+		var wasDefault:Bool = controls.length == 1 && controls[0] == (oldCount - 1) + '_key_' + noteData;
+		noteData = lane;
+		ID = lane;
+		trackedScale = 0.7;
+		refreshRGB();
+		reloadNote();
+		if(wasDefault) resetKeys();
+		postAddedToGroup();
+	}
+
+	public function copyStateFrom(other:StrumNote):Void {
+		downScroll = other.downScroll;
+		direction = other.direction;
+		noteSpeed = other.noteSpeed;
+		sustainReduce = other.sustainReduce;
+		cpuControlled = other.cpuControlled;
+		inControl = other.inControl;
+		noteHitCallback = other.noteHitCallback;
+		noteMissCallback = other.noteMissCallback;
+		texture = other.texture;
+		scrollFactor.copyFrom(other.scrollFactor);
+		cameras = other.cameras;
+		visible = other.visible;
+		alpha = other.alpha;
+		y = other.y;
 	}
 
 	public function retryBound() {
@@ -267,6 +439,7 @@ class StrumNote extends FunkinSprite {
 	}
 
 	override function destroy(){
+		if(privateControl != null) Controls.instance.removePrivate(privateControl);
 		defScale.put();
 		sustainSplash.destroy();
 		return super.destroy();
@@ -362,22 +535,45 @@ class StrumBoundaries {
 class KeybindShowcase extends FlxTypedGroup<FlxBasic> {
 	public var background:FlxSprite;
 	public var keyText:FlxText;
-	public var keyCodes:Array<Int>;
+	public var keyCodes:Array<Int>; // compatibility (I doubt it was used tho)
 	public var linkedStrum:StrumNote;
 	public dynamic function onComplete():Void {}
+
+	var slot:Int = 0;
+	var lastVersion:Int = 0;
+	var lastControlsVersion:Int = 0;
+
+	function keyAt(index:Int):Null<Int> {
+		var keys:Array<Int> = (linkedStrum != null && linkedStrum.getKeys() != null) ? cast linkedStrum.getKeys() : keyCodes;
+		return (keys != null && index < keys.length) ? keys[index] : null;
+	}
+
+	function slotName():String {
+		var key = keyAt(slot);
+		if(key == null) return '---';
+		return InputFormatter.getKeyName(key);
+	}
+
+	function refreshText():Void {
+		if(keyText == null || background == null) return;
+		keyText.text = slotName();
+		background.makeGraphic(Std.int(keyText.width + 8), Std.int(keyText.height + 8), 0xFF000000);
+	}
 
 	public function new(linkedStrum:StrumNote, keyCodes:Array<Int>, mania:Int) {
 		super();
 
 		this.keyCodes = keyCodes;
 		this.linkedStrum = linkedStrum;
+		this.lastVersion = linkedStrum.bindVersion;
+		this.lastControlsVersion = Controls.version;
 
 		var xOffset = linkedStrum.modPos.x + (linkedStrum.width / 2);
 		var yOffset = ClientPrefs.data.downScroll ? linkedStrum.modPos.y - 30 : linkedStrum.modPos.y + linkedStrum.height + 5;
 		
 		var size = 20 - (mania - 3);
 
-		keyText = new FlxText(xOffset + 4, yOffset + 4, InputFormatter.getKeyName(keyCodes[0]));
+		keyText = new FlxText(xOffset + 4, yOffset + 4, slotName());
 		keyText.setFormat(Paths.font("vcr.ttf"), size, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		keyText.x -= keyText.width / 2;
 		xOffset = keyText.x;
@@ -393,15 +589,11 @@ class KeybindShowcase extends FlxTypedGroup<FlxBasic> {
 
 		new FlxTimer().start(2, function(tmr:FlxTimer) {
 			FlxTween.tween(keyText, {alpha: 0}, 0.5, {ease: FlxEase.linear, onComplete: function(t) {
-				if (keyCodes.length > 1) {
-					keyText.text = InputFormatter.getKeyName(keyCodes[1]);
-				} else {
-					keyText.text = '---';
-				}
+				slot = 1;
+				refreshText();
 
 				FlxTween.tween(keyText, {alpha: 1}, 0.5);
-	
-				background.makeGraphic(Std.int(keyText.width + 8), Std.int(keyText.height + 8), 0xFF000000);
+
 				new FlxTimer().start(2.5, function(tmr:FlxTimer) {
 					FlxTween.tween(keyText, {alpha: 0}, 0.5, {ease: FlxEase.linear, onComplete: function(t) {
 						if(onComplete != null) onComplete();
@@ -414,6 +606,12 @@ class KeybindShowcase extends FlxTypedGroup<FlxBasic> {
 
 	override public function update(elapsed:Float){
 		super.update(elapsed);
+
+		if(linkedStrum != null && (linkedStrum.bindVersion != lastVersion || Controls.version != lastControlsVersion)) {
+			lastVersion = linkedStrum.bindVersion;
+			lastControlsVersion = Controls.version;
+			refreshText();
+		}
 
 		var xOffset = linkedStrum.modPos.x + (linkedStrum.width / 2);
 		var yOffset = ClientPrefs.data.downScroll ? linkedStrum.modPos.y - 30 : linkedStrum.modPos.y + linkedStrum.height + 5;

@@ -19,8 +19,12 @@ class ScaleModifier extends NoteModifier {
     var cScaleY:Array<Modifier>;
     var cStretch:Array<Modifier>;
     var cSquish:Array<Modifier>;
+    var cTiny:Array<Modifier>;
+    var cScale:Array<Modifier>;
 
     override function bind() {
+        cTiny = bindColumn('tiny');
+        cScale = bindColumn('scale');
         sZoom = submods.get("zoom");
         sMini = submods.get("mini");
         sScale = submods.get("scale");
@@ -41,6 +45,11 @@ class ScaleModifier extends NoteModifier {
     var _sx:Float = 1;
     var _sy:Float = 1;
 
+    inline function colScale(arr:Array<Modifier>, data:Int, player:Int):Float {
+        var mod = (arr != null && data >= 0 && data < arr.length) ? arr[data] : null;
+        return mod == null ? 1 : mod.getValue(player);
+    }
+
     function computeScale(isSustain:Bool, data:Int, player:Int) {
         var x:Float = 1;
         var y:Float = 1;
@@ -55,8 +64,13 @@ class ScaleModifier extends NoteModifier {
         x *= 1 - getValue(player);
         y *= 1 - getValue(player);
 
-        x *= subVal(sScale, player);
-        y *= subVal(sScale, player);
+        var uniform = subVal(sScale, player) * colScale(cScale, data, player);
+        x *= uniform;
+        y *= uniform;
+
+        var tiny = 1 - colVal(cTiny, data, player);
+        x *= tiny;
+        y *= tiny;
 
         var tinyX = subVal(sTinyX, player) + colVal(cTinyX, data, player);
         var tinyY = subVal(sTinyY, player) + colVal(cTinyY, data, player);
@@ -64,8 +78,8 @@ class ScaleModifier extends NoteModifier {
         x *= 1 - tinyX;
         y *= 1 - tinyY;
 
-        var scaleX = subVal(sScaleX, player) + colVal(cScaleX, data, player);
-        var scaleY = subVal(sScaleY, player) + colVal(cScaleY, data, player);
+        var scaleX = subVal(sScaleX, player) * colScale(cScaleX, data, player);
+        var scaleY = subVal(sScaleY, player) * colScale(cScaleY, data, player);
 
         x *= scaleX;
         y *= scaleY;
@@ -129,7 +143,11 @@ class ScaleModifier extends NoteModifier {
 
     override function getSubmods() {
         var subMods:Array<String> = ["mini", "zoom", "squish", "stretch", "tinyX", "tinyY", "scale", "scaleX", "scaleY"];
-        for (i in 0...PlayState.SONG.mania) {
+        for (i in 0...PlayState.SONG.mania+1) {
+            subMods.push('tiny${i}');
+            subMods.push('scale${i}');
+            subMods.push('scale${i}X');
+            subMods.push('scale${i}Y');
             subMods.push('tiny${i}X');
             subMods.push('tiny${i}Y');
             subMods.push('squish${i}');

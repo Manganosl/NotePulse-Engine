@@ -6,9 +6,11 @@ class AccelModifier extends NoteModifier
 
 	var sWave:Modifier;
 	var sBrake:Modifier;
+	var sWavePeriod:Modifier;
 	override function bind(){
 		sWave = submods.get("wave");
 		sBrake = submods.get("brake");
+		sWavePeriod = submods.get("wavePeriod");
 	}
 
 	override function getPos(time:Float, visualDiff:Float, timeDiff:Float, beat:Float, pos:DrawInstruction, data:Int, player:Int, obj:FlxSprite){
@@ -34,14 +36,16 @@ class AccelModifier extends NoteModifier
 			yAdjust += MathUtil.clamp(boost * (off - visualDiff), -400, 400);
 		}
 		
-		yAdjust += wave * 20 * Math.sin(visualDiff / 38);
+		var wavePeriod = subVal(sWavePeriod, player);
+		if(wave != 0 && wavePeriod != -1)
+			yAdjust += wave * 20 * Math.sin(visualDiff / (38 * (1 + wavePeriod)));
 		
 		pos.y += yAdjust * mult;
 		return pos;
 	}
 	
 	override function getSubmods(){
-		var subMods:Array<String> = ["brake", "wave"];
+		var subMods:Array<String> = ["brake", "wave", "wavePeriod"];
 		return subMods;
 	}
 }

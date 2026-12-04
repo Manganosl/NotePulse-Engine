@@ -27,7 +27,7 @@ class SkewModifier extends NoteModifier {
         cNoteSkewX = bindColumn('noteSkewX');
         cNoteSkewY = bindColumn('noteSkewY');
         cReceptorSkewX = bindColumn('receptorSkewX');
-        cReceptorSkewY = bindColumn('repectorSkewY');
+        cReceptorSkewY = bindColumn('receptorSkewY');
     }
 
     var _kx:Float = 0;
@@ -59,7 +59,7 @@ class SkewModifier extends NoteModifier {
 
     override function getSubmods() {
         var subMods:Array<String> = ["skewY", "noteSkewX", "noteSkewY", "receptorSkewX", "receptorSkewY"];
-        for (i in 0...PlayState.SONG.mania) {
+        for (i in 0...PlayState.SONG.mania+1) {
             subMods.push('skewX$i');
             subMods.push('skewY$i');
             subMods.push('noteSkewX$i');

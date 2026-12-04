@@ -6,6 +6,7 @@ class ModEvent extends BaseEvent {
 	public var modName:String = '';
 	public var endVal:Float = 0;
 	public var player:Int = -1;
+	public var includesOffset:Bool = false;
 
 	private var mod:Modifier;
 
@@ -17,5 +18,6 @@ class ModEvent extends BaseEvent {
 		endVal = target;
 
 		this.mod = modMgr.get(modName);
+		includesOffset = modMgr.chartEventOffset;
 	}
 }

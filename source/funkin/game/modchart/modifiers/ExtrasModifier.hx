@@ -1,63 +1,9 @@
 package funkin.game.modchart.modifiers;
 
+import funkin.game.modchart.math.MathUtil;
+
 class ExtrasModifier extends NoteModifier {
   override function getName() return 'extras';
-
-  inline function getDigitalAngle(yOffset:Float, offset:Float, period:Float) {
-    return Math.PI * (yOffset + (1 * offset)) / (Note.swagWidth + (period * Note.swagWidth));
-  }
-
-  inline function getT(name:String, diff:Float, player:Int):Float {
-    return (diff + getSubmodValue(name + "Offset", player)) / Math.max(1, 100 * (1 + getSubmodValue(name + "Period", player)));
-  }
-
-  inline function parabola(t:Float):Float {
-    return t * t;
-  }
-
-  inline function cubic(t:Float):Float {
-    return t * t * t;
-  }
-
-  inline function exponential(t:Float):Float {
-    return Math.exp(MathUtil.clamp(t, -20, 20)) - 1;
-  }
-
-  inline function logarithm(t:Float):Float {
-    return (t < 0 ? -1 : 1) * Math.log(1 + Math.abs(t));
-  }
-
-  inline function root(t:Float):Float {
-    return (t < 0 ? -1 : 1) * Math.sqrt(Math.abs(t));
-  }
-
-  inline function gaussian(t:Float):Float {
-    return Math.exp(-t * t);
-  }
-
-  inline function hyperbola(t:Float):Float {
-    return t == 0 ? 0 : MathUtil.clamp(1 / t, -10, 10);
-  }
-
-  inline function circle(t:Float):Float {
-    return Math.sqrt(1 - MathUtil.clamp(t, -1, 1) * MathUtil.clamp(t, -1, 1));
-  }
-
-  inline function sigmoid(t:Float):Float {
-    return 2 / (1 + Math.exp(-MathUtil.clamp(t, -20, 20))) - 1;
-  }
-
-  inline function catenary(t:Float):Float {
-    return (Math.exp(MathUtil.clamp(t, -20, 20)) + Math.exp(-MathUtil.clamp(t, -20, 20))) / 2 - 1;
-  }
-
-  inline function sinc(t:Float):Float {
-    return t == 0 ? 1 : Math.sin(t) / t;
-  }
-
-  inline function damped(t:Float):Float {
-    return Math.exp(-Math.abs(t)) * Math.sin(t * Math.PI * 2);
-  }
 
   var sParabolaX:Modifier;
   var sParabolaY:Modifier;
@@ -106,6 +52,14 @@ class ExtrasModifier extends NoteModifier {
   var sBounceY:Modifier;
   var sDigitalY:Modifier;
   var sBoomerang:Modifier;
+
+  inline function getDigitalAngle(yOffset:Float, offset:Float, period:Float) {
+    return Math.PI * (yOffset + (1 * offset)) / (Note.swagWidth + (period * Note.swagWidth));
+  }
+
+  inline function getT(name:String, diff:Float, player:Int):Float {
+    return (diff + getSubmodValue(name + "Offset", player)) / Math.max(1, 100 * (1 + getSubmodValue(name + "Period", player)));
+  }
 
   override function bind() {
     sParabolaX = submods.get("parabolaX");
@@ -168,7 +122,7 @@ class ExtrasModifier extends NoteModifier {
     var parabolaY = subVal(sParabolaY, player);
     var parabolaZ = subVal(sParabolaZ, player);
     if (parabolaX != 0 || parabolaY != 0 || parabolaZ != 0) {
-      var f = parabola(getT("parabola", diff, player));
+      var f = MathUtil.parabola(getT("parabola", diff, player));
       outPos.x += parabolaX * f;
       outPos.y += parabolaY * f;
       outPos.z += (parabolaZ * f) / 1280;
@@ -178,7 +132,7 @@ class ExtrasModifier extends NoteModifier {
     var cubicY = subVal(sCubicY, player);
     var cubicZ = subVal(sCubicZ, player);
     if (cubicX != 0 || cubicY != 0 || cubicZ != 0) {
-      var f = cubic(getT("cubic", diff, player));
+      var f = MathUtil.cubic(getT("cubic", diff, player));
       outPos.x += cubicX * f;
       outPos.y += cubicY * f;
       outPos.z += (cubicZ * f) / 1280;
@@ -188,7 +142,7 @@ class ExtrasModifier extends NoteModifier {
     var exponentialY = subVal(sExponentialY, player);
     var exponentialZ = subVal(sExponentialZ, player);
     if (exponentialX != 0 || exponentialY != 0 || exponentialZ != 0) {
-      var f = exponential(getT("exponential", diff, player));
+      var f = MathUtil.exponential(getT("exponential", diff, player));
       outPos.x += exponentialX * f;
       outPos.y += exponentialY * f;
       outPos.z += (exponentialZ * f) / 1280;
@@ -198,7 +152,7 @@ class ExtrasModifier extends NoteModifier {
     var logarithmY = subVal(sLogarithmY, player);
     var logarithmZ = subVal(sLogarithmZ, player);
     if (logarithmX != 0 || logarithmY != 0 || logarithmZ != 0) {
-      var f = logarithm(getT("logarithm", diff, player));
+      var f = MathUtil.logarithm(getT("logarithm", diff, player));
       outPos.x += logarithmX * f;
       outPos.y += logarithmY * f;
       outPos.z += (logarithmZ * f) / 1280;
@@ -208,7 +162,7 @@ class ExtrasModifier extends NoteModifier {
     var rootY = subVal(sRootY, player);
     var rootZ = subVal(sRootZ, player);
     if (rootX != 0 || rootY != 0 || rootZ != 0) {
-      var f = root(getT("root", diff, player));
+      var f = MathUtil.root(getT("root", diff, player));
       outPos.x += rootX * f;
       outPos.y += rootY * f;
       outPos.z += (rootZ * f) / 1280;
@@ -218,7 +172,7 @@ class ExtrasModifier extends NoteModifier {
     var gaussianY = subVal(sGaussianY, player);
     var gaussianZ = subVal(sGaussianZ, player);
     if (gaussianX != 0 || gaussianY != 0 || gaussianZ != 0) {
-      var f = gaussian(getT("gaussian", diff, player));
+      var f = MathUtil.gaussian(getT("gaussian", diff, player));
       outPos.x += gaussianX * f;
       outPos.y += gaussianY * f;
       outPos.z += (gaussianZ * f) / 1280;
@@ -228,7 +182,7 @@ class ExtrasModifier extends NoteModifier {
     var hyperbolaY = subVal(sHyperbolaY, player);
     var hyperbolaZ = subVal(sHyperbolaZ, player);
     if (hyperbolaX != 0 || hyperbolaY != 0 || hyperbolaZ != 0) {
-      var f = hyperbola(getT("hyperbola", diff, player));
+      var f = MathUtil.hyperbola(getT("hyperbola", diff, player));
       outPos.x += hyperbolaX * f;
       outPos.y += hyperbolaY * f;
       outPos.z += (hyperbolaZ * f) / 1280;
@@ -238,7 +192,7 @@ class ExtrasModifier extends NoteModifier {
     var circleY = subVal(sCircleY, player);
     var circleZ = subVal(sCircleZ, player);
     if (circleX != 0 || circleY != 0 || circleZ != 0) {
-      var f = circle(getT("circle", diff, player));
+      var f = MathUtil.circle(getT("circle", diff, player));
       outPos.x += circleX * f;
       outPos.y += circleY * f;
       outPos.z += (circleZ * f) / 1280;
@@ -248,7 +202,7 @@ class ExtrasModifier extends NoteModifier {
     var sigmoidY = subVal(sSigmoidY, player);
     var sigmoidZ = subVal(sSigmoidZ, player);
     if (sigmoidX != 0 || sigmoidY != 0 || sigmoidZ != 0) {
-      var f = sigmoid(getT("sigmoid", diff, player));
+      var f = MathUtil.sigmoid(getT("sigmoid", diff, player));
       outPos.x += sigmoidX * f;
       outPos.y += sigmoidY * f;
       outPos.z += (sigmoidZ * f) / 1280;
@@ -258,7 +212,7 @@ class ExtrasModifier extends NoteModifier {
     var catenaryY = subVal(sCatenaryY, player);
     var catenaryZ = subVal(sCatenaryZ, player);
     if (catenaryX != 0 || catenaryY != 0 || catenaryZ != 0) {
-      var f = catenary(getT("catenary", diff, player));
+      var f = MathUtil.catenary(getT("catenary", diff, player));
       outPos.x += catenaryX * f;
       outPos.y += catenaryY * f;
       outPos.z += (catenaryZ * f) / 1280;
@@ -268,7 +222,7 @@ class ExtrasModifier extends NoteModifier {
     var sincY = subVal(sSincY, player);
     var sincZ = subVal(sSincZ, player);
     if (sincX != 0 || sincY != 0 || sincZ != 0) {
-      var f = sinc(getT("sinc", diff, player));
+      var f = MathUtil.sinc(getT("sinc", diff, player));
       outPos.x += sincX * f;
       outPos.y += sincY * f;
       outPos.z += (sincZ * f) / 1280;
@@ -278,7 +232,7 @@ class ExtrasModifier extends NoteModifier {
     var dampedY = subVal(sDampedY, player);
     var dampedZ = subVal(sDampedZ, player);
     if (dampedX != 0 || dampedY != 0 || dampedZ != 0) {
-      var f = damped(getT("damped", diff, player));
+      var f = MathUtil.damped(getT("damped", diff, player));
       outPos.x += dampedX * f;
       outPos.y += dampedY * f;
       outPos.z += (dampedZ * f) / 1280;

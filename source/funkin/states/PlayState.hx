@@ -345,8 +345,6 @@ class PlayState extends MusicBeatState
 
 	public var introSoundsSuffix:String = '';
 
-	// Less laggy controls
-	private var keysArray:Array<String>;
 	public var songName:String;
 
 	// Callbacks for stages
@@ -481,13 +479,10 @@ class PlayState extends MusicBeatState
 
 		instance = this;
 
+		Controls.instance.reloadJsonControls();
+
 		PauseSubState.songName = null; //Reset to default
 		playbackRate = ClientPrefs.getGameplaySetting('songspeed');
-
-		keysArray = [];
-		for (i in 0...SONG.mania + 1){
-			keysArray.push(SONG.mania + '_key_$i');
-		}
 
 		if(FlxG.sound.music != null)
 			FlxG.sound.music.stop();
@@ -897,7 +892,9 @@ class PlayState extends MusicBeatState
 		modManager = new ModManager(this);
 		modManager.registerDefaultModifiers();
 		modManager.registerScriptedModifiers();
+		modManager.chartEventOffset = true;
 		for(func in modManagerEvArray) func();
+		modManager.chartEventOffset = false;
 
 		callOnScripts('initModchart');
 
@@ -1043,6 +1040,7 @@ class PlayState extends MusicBeatState
 			if(songSpeed < 1) time /= songSpeed;
 			if(unspawnNotes[0].multSpeed < 1) time /= unspawnNotes[0].multSpeed;
 			if(unspawnNotes[0].modSpeed < 1) time /= unspawnNotes[0].modSpeed;
+			time = modManager.getSpawnTime(time);
 
 			while (unspawnNotes.length > 0 && unspawnNotes[0].strumTime - Conductor.songPosition < time)
 			{
@@ -1759,6 +1757,11 @@ class PlayState extends MusicBeatState
 	// called by every event with the same name
 	function eventPushedUnique(event:EventNote) {
 		switch(event.event) {
+			case "Scroll Velocity":
+				var stepLength:Float = Conductor.getCrotchetAtTime(event.strumTime - ClientPrefs.data.noteOffset) / 4;
+				var velocity = ScrollVelocityEvent.parse(event.strumTime, event.params, stepLength);
+				modManagerEvArray.push(function(){ modManager.addScrollVelocity(velocity); });
+
 			case "Change Character":
 				var charType:Int = event.params[0];
 				addCharacterToList(event.params[1], charType);
@@ -3014,7 +3017,7 @@ class PlayState extends MusicBeatState
 			default: playField = extraStrums[player-3];
 		}
 
-		@:privateAccess playField.stateGeneration = this.generateStaticArrows;
+		playField.registered = true;
 		var i:Int = 0;
 		for (babyArrow in playField.members)
 		{
@@ -3522,20 +3525,33 @@ class PlayState extends MusicBeatState
 
 	//// Keys ////
 
+	private var _inputStrums:Array<StrumNote> = [];
 	private function onKeyPress(event:KeyboardEvent):Void {
 		var eventKey:FlxKey = event.keyCode;
-		if (!controls.controllerMode) {
-			#if debug
-			@:privateAccess if (!FlxG.keys._keyListMap.exists(eventKey)) return;
-			#end
-			if (FlxG.keys.checkStatus(eventKey, JUST_PRESSED)) keyPressed(eventKey, -1);
+		if (controls.controllerMode) return;
+
+		#if debug
+		@:privateAccess if (!FlxG.keys._keyListMap.exists(eventKey)) return;
+		#end
+		if (FlxG.keys.checkStatus(eventKey, JUST_PRESSED)) {
+			_inputStrums.resize(0);
+			keyPressed(PlayField.collectStrumsForKey(eventKey, _inputStrums));
 		}
 	}
 
-	private function keyPressed(eventKey:FlxKey, ?controllerKey:Int = -1) {
+	private function getScriptKey(strums:Array<StrumNote>):Int {
+		var fallback:Int = -1;
+		for (strum in strums) {
+			if (strum.inControl && !strum.cpuControlled) return strum.noteData;
+			if (fallback < 0) fallback = strum.noteData;
+		}
+		return fallback;
+	}
+
+	private function keyPressed(strums:Array<StrumNote>) {
 		if (cpuControlled || paused || inCutscene || !generatedMusic || endingSong) return;
 
-		var scriptKey:Int = (controllerKey > -1) ? controllerKey : getKeyFromEvent(keysArray, eventKey);
+		var scriptKey:Int = getScriptKey(strums);
 		var ret:Dynamic = callOnScripts('onKeyPressPre', [scriptKey]);
 		if (ret == LuaUtils.Function_Stop) return;
 
@@ -3543,43 +3559,36 @@ class PlayState extends MusicBeatState
 		if (Conductor.songPosition >= 0 && !startingSong && FlxG.sound.music?.playing)
 			Conductor.songPosition = FlxG.sound.music.time + Conductor.offset;
 
-		var notesToHit:Array<Note> = [];
-		var fieldsProcessed:Int = 0;
-		var keysChecked:Array<Int> = [];
+		var playable:Array<StrumNote> = [for (strum in strums) if (strum.inControl && !strum.cpuControlled) strum];
+		var best:Array<Note> = [for (_ in playable) null];
 
-		for (field in PlayField.fields) {
-			var fieldKey:Int = (controllerKey > -1) ? controllerKey : getKeyFromEvent(field.keysArray, eventKey);
-			if (fieldKey < 0 || fieldKey >= field.keyCount) continue;
-
-			fieldsProcessed++;
-			keysChecked.push(fieldKey);
-			var highestNote:Note = null;
-
+		if (playable.length > 0) {
 			for (n in notes) {
-				if (n != null && n.playField == field && !n.isSustainNote && n.noteData == fieldKey && n.canBeHit && !n.strum.cpuControlled && n.strum.inControl && !n.tooLate && !n.wasGoodHit && !n.blockHit) {
-					if (highestNote == null || n.hitPriority > highestNote.hitPriority || (n.hitPriority == highestNote.hitPriority && n.strumTime < highestNote.strumTime))
-						highestNote = n;
+				if (n == null || n.isSustainNote || !n.canBeHit || n.tooLate || n.wasGoodHit || n.blockHit) continue;
+				var nStrum:StrumNote = n.strum;
+				if (nStrum == null || nStrum.cpuControlled || !nStrum.inControl) continue;
+				for (i in 0...playable.length) {
+					var strum:StrumNote = playable[i];
+					if (n.noteData != strum.noteData || n.playField != strum.parentField) continue;
+					var current:Note = best[i];
+					if (current == null || n.hitPriority > current.hitPriority || (n.hitPriority == current.hitPriority && n.strumTime < current.strumTime))
+						best[i] = n;
 				}
 			}
-
-			if (highestNote != null) notesToHit.push(highestNote);
 		}
 
-		if (notesToHit.length > 0) {
-			for (note in notesToHit) {
-				goodNoteHit(note);
-			}
-		} else if (fieldsProcessed > 0) {
-			for (i in 0...PlayField.fields.length) {
-				var field = PlayField.fields[i];
-				var fKey = (controllerKey > -1) ? controllerKey : getKeyFromEvent(field.keysArray, eventKey);
-				
-				if (fKey >= 0 && fKey < field.members.length) {
-					var strum:StrumNote = field.members[fKey];
-					if (strum != null && !strum.cpuControlled && strum.inControl && strum.animation.curAnim.name != 'confirm') {
-						strum.playAnim("pressed", true);
-						strum.resetAnim = 0;
-					}
+		var hitSomething:Bool = false;
+		for (note in best) {
+			if (note == null) continue;
+			hitSomething = true;
+			goodNoteHit(note);
+		}
+
+		if (!hitSomething && playable.length > 0) {
+			for (strum in playable) {
+				if (strum.animation.curAnim == null || strum.animation.curAnim.name != 'confirm') {
+					strum.playAnim("pressed", true);
+					strum.resetAnim = 0;
 				}
 			}
 
@@ -3596,29 +3605,24 @@ class PlayState extends MusicBeatState
 
 	private function onKeyRelease(event:KeyboardEvent):Void {
 		var eventKey:FlxKey = event.keyCode;
-		if (!controls.controllerMode) keyReleased(eventKey, -1);
+		if (controls.controllerMode) return;
+		_inputStrums.resize(0);
+		keyReleased(PlayField.collectStrumsForKey(eventKey, _inputStrums));
 	}
 
-	private function keyReleased(eventKey:FlxKey, ?controllerKey:Int = -1) {
+	private function keyReleased(strums:Array<StrumNote>) {
 		if (cpuControlled || !startedCountdown || paused) return;
 
-		var scriptKey:Int = (controllerKey > -1) ? controllerKey : getKeyFromEvent(keysArray, eventKey);
+		var scriptKey:Int = getScriptKey(strums);
 		var ret:Dynamic = callOnScripts('onKeyReleasePre', [scriptKey]);
 		if (ret == LuaUtils.Function_Stop) return;
 
-		for (field in PlayField.fields) {
-			if (field == null) continue;
-			var fieldKey:Int = (controllerKey > -1) ? controllerKey : getKeyFromEvent(field.keysArray, eventKey);
-			
-			if (fieldKey >= 0 && fieldKey < field.members.length) {
-				var strum:StrumNote = field.members[fieldKey];
-				if (strum != null && !strum.cpuControlled && strum.inControl) {
-					strum.playAnim("static", true);
-					strum.resetAnim = 0;
-					if (strum.sustainSplash.animation.curAnim.name != "splash")
-						strum.sustainSplash.hide(true);
-				}
-			}
+		for (strum in strums) {
+			if (strum.cpuControlled || !strum.inControl) continue;
+			strum.playAnim("static", true);
+			strum.resetAnim = 0;
+			if (strum.sustainSplash.animation.curAnim != null && strum.sustainSplash.animation.curAnim.name != "splash")
+				strum.sustainSplash.hide(true);
 		}
 
 		callOnScripts('onKeyRelease', [scriptKey]);
@@ -3638,63 +3642,35 @@ class PlayState extends MusicBeatState
 		return -1;
 	}
 
+	private var _padPressed:Array<StrumNote> = [];
+	private var _padReleased:Array<StrumNote> = [];
+
 	private function keysCheck():Void {
-		var holdArray:Array<Bool> = [];
-		var pressArray:Array<Bool> = [];
-		var releaseArray:Array<Bool> = [];
+		_padPressed.resize(0);
+		_padReleased.resize(0);
+		PlayField.forEachField(function(field:PlayField) field.updateInput(_padPressed, _padReleased));
 
-		for (key in keysArray) {
-			holdArray.push(controls.pressed(key));
-			if (controls.controllerMode) {
-				pressArray.push(controls.justPressed(key));
-				releaseArray.push(controls.justReleased(key));
-			}
-		}
-
-		if (controls.controllerMode && pressArray.contains(true)) {
-			for (i in 0...pressArray.length) {
-				if (pressArray[i]) keyPressed(NONE, i);
-			}
-		}
+		for (strum in _padPressed) keyPressed([strum]);
 
 		if (startedCountdown && !inCutscene && generatedMusic) {
-			if (notes.length > 0) {
-				for (n in notes) {
-					var fieldKey:Int = n.noteData;
-					var isHolding:Bool = false;
-					
-					if (controls.controllerMode) {
-						isHolding = controls.pressed(keysArray[fieldKey]);
-					} else {
-						var bindName:String = n.playField.keysArray[fieldKey];
-						isHolding = controls.pressed(bindName);
-					}
+			for (n in notes) {
+				if (n == null || !n.isSustainNote) continue;
 
-					var canHit:Bool = (n != null && n.strum != null && n.strum.inControl && !n.strum.cpuControlled 
-						&& n.canBeHit && !n.tooLate && !n.wasGoodHit && !n.blockHit);
+				var strum:StrumNote = n.strum;
+				if (strum == null || !strum.holding || !strum.inControl || strum.cpuControlled) continue;
+				if (!n.canBeHit || n.tooLate || n.wasGoodHit || n.blockHit) continue;
+				if (guitarHeroSustains && (n.parent == null || !n.parent.wasGoodHit)) continue;
 
-					if (guitarHeroSustains)
-						canHit = canHit && n.parent != null && n.parent.wasGoodHit;
-
-					if (canHit && n.isSustainNote && isHolding) {
-						n.strum.noteHitCallback(n);
-					}
-				}
+				strum.noteHitCallback(n);
 			}
 		}
 
-		if (controls.controllerMode && releaseArray.contains(true)) {
-			for (i in 0...releaseArray.length) {
-				if (releaseArray[i]) keyReleased(NONE, i);
-			}
-		}
+		for (strum in _padReleased) keyReleased([strum]);
 	}
 
 	public function fieldKeyJustPressed(field:PlayField, index:Int){
-		if (field == null || field.keysArray == null) return false;
-		if (index < 0 || index >= field.keysArray.length) return false;
-
-		return controls.justPressed(field.keysArray[index]);
+		var strum:StrumNote = field != null ? field.getStrum(index) : null;
+		return strum != null && strum.keyJustPressed();
 	}
 
 	//// Ratings | Score ////

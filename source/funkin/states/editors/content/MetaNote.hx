@@ -377,6 +377,16 @@ class EventMetaNote extends MetaNote
 			var event = events[0];
 			if(event[0] == "Modchart Event"){
 				eventText.text = 'Modchart Event ($myTime ms)\n${event[1]}\nModifier: ${event[2]}';
+			} else if(event[0] == "Scroll Velocity"){
+				var ease:String = event[3];
+				if(ease != 'linear' && ease != 'INSTANT') ease += event[4];
+				var start:String = event[5] == 'true' ? ' (from ${event[6]}x)' : '';
+				var mode:String = event[9] == 'true' ? ', non destructive' : '';
+				var player:Null<Int> = Std.parseInt(event[7]);
+				var names:Array<String> = ChartEventParams.playerNames();
+				var target:String = player == null || player < 0 ? 'All' : (player < names.length ? names[player] : 'Player $player');
+				var column:String = event[8] == '-1' ? 'all columns' : 'column ${event[8]}';
+				eventText.text = 'Scroll Velocity ($myTime ms)\n${event[1]}x$start, ${event[2]} steps, $ease\n$target / $column$mode';
 			} else {
 				var definition = ChartEventParams.get(event[0]);
 				if(definition != null){

@@ -22,8 +22,20 @@ class TransformModifier extends NoteModifier { // this'll be transformX in ModMa
 	var cNX:Array<Modifier>;
 	var cNY:Array<Modifier>;
 	var cNZ:Array<Modifier>;
+	var sMoveX:Modifier;
+	var sMoveY:Modifier;
+	var sMoveZ:Modifier;
+	var cMoveX:Array<Modifier>;
+	var cMoveY:Array<Modifier>;
+	var cMoveZ:Array<Modifier>;
 
 	override function bind() {
+		sMoveX = submods.get("moveX");
+		sMoveY = submods.get("moveY");
+		sMoveZ = submods.get("moveZ");
+		cMoveX = bindColumn('move', 'X');
+		cMoveY = bindColumn('move', 'Y');
+		cMoveZ = bindColumn('move', 'Z');
 		sXa = submods.get("transformX-a");
 		sY = submods.get("transformY");
 		sYa = submods.get("transformY-a");
@@ -53,6 +65,10 @@ class TransformModifier extends NoteModifier { // this'll be transformX in ModMa
 		pos.y += colVal(cY, data, player) + colVal(cYa, data, player);
 		pos.z += (colVal(cZ, data, player) + colVal(cZa, data, player)) / 1280;
 
+		pos.x += (subVal(sMoveX, player) + colVal(cMoveX, data, player)) * Note.swagWidth;
+		pos.y += (subVal(sMoveY, player) + colVal(cMoveY, data, player)) * Note.swagWidth;
+		pos.z += (subVal(sMoveZ, player) + colVal(cMoveZ, data, player)) * Note.swagWidth / 1280;
+
 		if(obj is Note){
 			pos.x += subVal(sNX, player);
 			pos.y += subVal(sNY, player);
@@ -68,7 +84,7 @@ class TransformModifier extends NoteModifier { // this'll be transformX in ModMa
 	
 	override function getSubmods()
 	{
-		var subMods:Array<String> = ["transformY", "transformZ", "transformX-a", "transformY-a", "transformZ-a", "transformNoteX", "transformNoteY", "transformNoteZ"];
+		var subMods:Array<String> = ["transformY", "transformZ", "transformX-a", "transformY-a", "transformZ-a", "transformNoteX", "transformNoteY", "transformNoteZ", "moveX", "moveY", "moveZ"];
 		
 		for (i in 0...PlayState.SONG.mania+1)
 		{
@@ -81,6 +97,9 @@ class TransformModifier extends NoteModifier { // this'll be transformX in ModMa
 			subMods.push('transformNote${i}X');
 			subMods.push('transformNote${i}Y');
 			subMods.push('transformNote${i}Z');
+			subMods.push('move${i}X');
+			subMods.push('move${i}Y');
+			subMods.push('move${i}Z');
 		}
 		return subMods;
 	}

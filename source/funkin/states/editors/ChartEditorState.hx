@@ -122,6 +122,7 @@ class ChartEditorState extends MusicBeatState {
 		['Camera Focus', "Moves the camera focus to a player.\nTween Time is measured in steps.\nOffsets are always applied.\nThe camera stays on that player until the\nnext Camera Focus event."],
 		['Change BPM', "Changes the song BPM from this point on.\nNotes and events keep their beat position\nwhen the BPM changes."],
 		['Lyrics', "Shows a lyrics text on the screen"],
+		['Scroll Velocity', "Changes how fast the notes scroll.\n1 is normal, 0 stops them.\nDuration is measured in steps.\nNon Destructive changes note spacing."],
 		['HScript Call', "Call an HScript function\nValue 1: Function name\nValue 2: Args (comma separated)"]
 	];
 	
@@ -223,6 +224,7 @@ class ChartEditorState extends MusicBeatState {
 	var opponentVocals:FlxSound = new FlxSound();
 
 	var timeLine:FlxSprite;
+	var velocityGhost:ScrollVelocityGhost;
 
 	var selectionStart:FlxPoint = FlxPoint.get();
 	var selectionBox:FlxSprite;
@@ -1411,6 +1413,8 @@ class ChartEditorState extends MusicBeatState {
 		easedScrollY = CoolUtil.smoothLerpPrecision(easedScrollY, scrollY, elapsed, SCROLL_EASE_DURATION);
 		easedScrollY = CoolUtil.snap(easedScrollY, scrollY, 1 / 1000);
 		FlxG.camera.scroll.y = easedScrollY;
+		if(velocityGhost != null)
+			velocityGhost.refresh(events, PlayState.SONG.speed, Conductor.songPosition, easedScrollY, timeToY);
 		refreshVisibleNotes();
 		lastFocus = UIInputText.focusOn;
 
@@ -1746,6 +1750,8 @@ class ChartEditorState extends MusicBeatState {
 			remove(vortexIndicator);
 			remove(eventLockOverlay);
 			remove(timeLine);
+			remove(velocityGhost);
+			velocityGhost = FlxDestroyUtil.destroy(velocityGhost);
 			destroyed = true;
 		}
 
@@ -1808,6 +1814,9 @@ class ChartEditorState extends MusicBeatState {
 		timeLine.screenCenter(Y);
 		timeLine.scrollFactor.set(1, 0);
 		add(timeLine);
+
+		velocityGhost = new ScrollVelocityGhost(gridBg.x, GRID_SIZE, GRID_COLUMNS_PER_PLAYER, GRID_PLAYERS, SHOW_EVENT_COLUMN);
+		add(velocityGhost);
 		
 		var startX:Float = gridBg.x;
 		var startY:Float = FlxG.height/2;

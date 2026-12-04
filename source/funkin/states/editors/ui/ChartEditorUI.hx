@@ -2020,6 +2020,13 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					drop.selectedIndex = parsed == null ? 0 : parsed;
 					dropDowns.push(drop);
 					widget = drop;
+				case TPlayerAll:
+					var parsed:Null<Int> = Std.parseInt(current);
+					var names:Array<String> = ['All'].concat(ChartEventParams.playerNames());
+					var drop:UIDropDownMenu = new UIDropDownMenu(wx, wy, names, function(id:Int, label:String) setEventParam(n, Std.string(id - 1)), 120);
+					drop.selectedIndex = parsed == null || parsed < 0 ? 0 : parsed + 1;
+					dropDowns.push(drop);
+					widget = drop;
 				case TDropDown(choices):
 					var drop:UIDropDownMenu = new UIDropDownMenu(wx, wy, choices, function(id:Int, label:String) setEventParam(n, label), 120);
 					drop.selectedLabel = current;

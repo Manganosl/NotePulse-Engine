@@ -853,6 +853,7 @@ class ModchartEditorState extends MusicBeatState
 		if(unspawnNotes[0] != null){
 			var time:Float = spawnTime * playbackRate;
 			if(songSpeed < 1) time /= songSpeed;
+			if(modManager != null) time = modManager.getSpawnTime(time);
 
 			while (unspawnNotes.length > 0 && unspawnNotes[0].strumTime - Conductor.songPosition < time){
 				var dunceNote:Note = unspawnNotes[0];
@@ -2007,6 +2008,7 @@ class ModchartEditorState extends MusicBeatState
 
 		var spawnThreshold:Float = spawnTime * playbackRate;
 		if(songSpeed < 1) spawnThreshold /= songSpeed;
+		if(modManager != null) spawnThreshold = modManager.getSpawnTime(spawnThreshold, time);
 
 		for (note in allNotes){
 			note.revive();
@@ -2073,6 +2075,9 @@ class ModchartEditorState extends MusicBeatState
 		if(ui != null && ui.sustainSegmentsStepper != null) 
 			for(field in PlayField.fields) field.sustainSegments = Std.int(ui.sustainSegmentsStepper.value);
 		
+		ScrollVelocityEvent.apply(modManager, cast PlayState.SONG.events);
+
+		modManager.chartEventOffset = true;
 		for (songEvent in PlayState.SONG.events){
 			for (i in 0...songEvent[1].length){
 				var evName:String = songEvent[1][i][0];
@@ -2088,6 +2093,7 @@ class ModchartEditorState extends MusicBeatState
 				}
 			}
 		}
+		modManager.chartEventOffset = false;
 	}
 
 	private var outputGroup:Array<FlxText> = [];

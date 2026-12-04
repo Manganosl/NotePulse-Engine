@@ -93,7 +93,6 @@ class FunkinScript implements HscriptInterface {
 		"Alphabet"					=> funkin.objects.Alphabet,
 		"Note" 						=> funkin.objects.notes.Note,
 		"PlayField"					=> funkin.objects.notes.PlayField,
-		"MirrorField"				=> funkin.objects.notes.MirrorField,
 		"StrumNote"					=> funkin.objects.notes.StrumNote,
 		"ClientPrefs" 				=> funkin.data.ClientPrefs,
 		"Mods" 						=> funkin.backend.Mods,
@@ -558,8 +557,8 @@ class FunkinScript implements HscriptInterface {
 	//CALLBACKS FOR HSCRIPT
 
 	var _librariesAllowed:Bool = true;
-	function onImportFailed(cl:Array<String>, classAlias:Null<String>):Bool {
-		if(!_librariesAllowed || cl == null || cl.length < 1) return false;
+	function onImportFailed(cl:Array<String>, classAlias:Null<String>, ?isWildcard:Bool):Bool {
+		if(isWildcard == true || !_librariesAllowed || cl == null || cl.length < 1) return false;
 
 		var scriptPath:Null<String> = findSourceFile(cl.join("/"));
 		if(scriptPath == null) return false;
@@ -604,8 +603,10 @@ class FunkinScript implements HscriptInterface {
 	 * @param oldName The old package
 	 * @param newName The new package
 	 */
-	public static function redirectImport(oldName:String, newName:String):Void
+	public static function redirectImport(oldName:String, newName:String):Void {
+		if(Interp.importRedirects == null) Interp.importRedirects = new Map<String, String>();
 		Interp.importRedirects.set(oldName, newName);
+	}
 
 	public static function redirectImports(redirects:Map<String, String>):Void {
 		if(redirects == null) return;

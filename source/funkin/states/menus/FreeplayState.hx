@@ -50,7 +50,6 @@ class FreeplayState extends MusicBeatState
 	var intendedScore:Int = 0;
 	var intendedRating:Float = 0;
 
-	var backdrop:flixel.addons.display.FlxBackdrop;
 	var titleText:FlxText;
 	var rankText:FlxText;
 	var playerText:FlxText;
@@ -122,11 +121,6 @@ class FreeplayState extends MusicBeatState
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		add(bg);
 		bg.screenCenter();
-
-		backdrop = new flixel.addons.display.FlxBackdrop(Paths.image('grid'));
-		backdrop.velocity.set(50, 30);
-		backdrop.alpha = 0.4;
-		add(backdrop);	
 
 		grpSongs = new FlxTypedGroup<Alphabet>();
 		add(grpSongs);
@@ -575,12 +569,8 @@ class FreeplayState extends MusicBeatState
 		missingTextBG.visible = false;
 	}
 
-	var velXtra:Float = 0;
-
 	function changeSelection(change:Int = 0, playSound:Bool = true)
 	{
-		if (change == -1) velXtra += 450;
-		else if (change == 1) velXtra += -450;
 		if (player.playingMusic)
 			return;
 
@@ -590,14 +580,10 @@ class FreeplayState extends MusicBeatState
 		var lastList:Array<String> = Difficulty.list;
 		curSelected += change;
 
-		if (curSelected < 0){
+		if (curSelected < 0)
 			curSelected = songs.length - 1;
-			velXtra -= (450*songs.length - 1)/4;
-		}
-		if (curSelected >= songs.length){
+		if (curSelected >= songs.length)
 			curSelected = 0;
-			velXtra += (450*songs.length - 1)/4;
-		}
 			
 		var newColor:Int = songs[curSelected].color;
 		if(newColor != intendedColor) {
@@ -701,8 +687,6 @@ public function updateTexts(elapsed:Float = 0.0)
 		item.x = (-50 + (Math.abs(Math.cos((y + (135 / 2) - (FlxG.camera.scroll.y + (FlxG.height / 2))) / (FlxG.height * 1.25) * Math.PI)) * 150));
 
 		item.y = y;
-		velXtra = CoolUtil.fpsLerp(velXtra, 0, 0.01);
-		backdrop.velocity.set(50, 30+velXtra);
 
 		var icon:HealthIcon = iconArray[i];
 		icon.visible = icon.active = true;

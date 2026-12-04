@@ -26,6 +26,7 @@ class Init extends FlxState {
 
 		FlxG.save.bind('funkin', CoolUtil.getSavePath());
 		ClientPrefs.loadPrefs();
+		Controls.instance.reloadJsonControls();
 
 		#if VIDEOS_ALLOWED
 		funkin.objects.FunkinVideoSprite.init();
@@ -37,10 +38,12 @@ class Init extends FlxState {
 		FlxG.mouse.visible = false;
 		FlxG.scaleMode = new FunkinRatioScaleMode();
 		FlxG.signals.preStateSwitch.add((cast FlxG.scaleMode : FunkinRatioScaleMode).resetSize);
-		FlxG.signals.stateSwitched.add(()->{ funkin.objects.notes.PlayField.fields = []; });
+		FlxG.signals.stateSwitched.add(()->{
+			funkin.objects.notes.PlayField.fields = [];
+		});
 		FlxG.signals.postUpdate.add(handleDaKeys);
 
-		if (ExtraKeysHandler.instance.data.scales == null) {
+		if(ExtraKeysHandler.instance.data.scales == null) {
 			FlxTransitionableState.skipNextTransOut = true;
 			FlxG.switchState(new ScaleSimulationState());
 		}
