@@ -79,13 +79,6 @@ class VisualsUISubState extends BaseOptionsMenu
 		option.decimals = 1;
 		addOption(option);
 
-		var option:Option = new Option('Ratings Camera:',
-		    "In which camera do you want rating to be displayed?",
-		    'ratingCam',
-		    'string',
-		    ['HUD', 'Game', 'Bellow Note']);
-	    addOption(option);
-
 		var option:Option = new Option('Hide HUD',
 			'If checked, hides most HUD elements.',
 			'hideHud',

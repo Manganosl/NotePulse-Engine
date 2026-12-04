@@ -839,10 +839,7 @@ class PlayState extends MusicBeatState
 
 		uiGroup.cameras = [camHUD];
 		noteGroup.cameras = [camHUD];
-		if(ClientPrefs.data.ratingCam == "HUD" || ClientPrefs.data.ratingCam == "Bellow Note")
-			comboGroup.cameras = [camHUD];
-		else
-			comboGroup.cameras = [camGame];
+		comboGroup.cameras = [camHUD];
 
 		startingSong = true;
 
@@ -3809,195 +3806,153 @@ class PlayState extends MusicBeatState
 			Paths.image(uiPrefix + 'num' + i + uiSuffix);
 	}
 
-	private function popUpScore(note:Note = null){
-		var noteDiff:Float = note.strumTime - Conductor.songPosition + ClientPrefs.data.ratingOffset;
-		var absNoteDiff:Float = Math.abs(noteDiff / playbackRate);
-		var camMode:String = ClientPrefs.data.ratingCam;
-		var isPixel:Bool = PlayState.isPixelStage;
-		var linkStrum:StrumNote = note.strum;
-		var ratingCamArr:Array<FlxCamera> = (camMode == "Game") ? [camGame] : [camHUD];
-
+	private function popUpScore(note:Note = null):Void
+	{
+		var noteDiff:Float = Math.abs(note.strumTime - Conductor.songPosition + ClientPrefs.data.ratingOffset);
 		vocals.volume = 1;
 
-		if (!ClientPrefs.data.comboStacking && comboGroup.members.length > 0){
-			for (spr in comboGroup){
+		if (!ClientPrefs.data.comboStacking && comboGroup.members.length > 0) {
+			for (spr in comboGroup) {
 				spr.destroy();
 				comboGroup.remove(spr);
 			}
 		}
 
 		var placement:Float = FlxG.width * 0.35;
-		var baseX:Float = placement - 40;
-		var baseY:Float = (FlxG.height / 2) - 60;
-		switch (camMode){
-			case "Game":
-				var target = isPlayerOpponent ? dad : boyfriend;
-				var offset = isPlayerOpponent ? (target.width / 1.5) : -(target.width / 1.5);
-				baseX = target.getMidpoint().x + offset;
-				baseY = target.getMidpoint().y - (target.height / 1.2);
-				
-			case "Bellow Note":
-				ratingCamArr = [camHUD];
-				baseX = linkStrum.modPos.x;
-				baseY = linkStrum.modPos.y + (linkStrum.downScroll ? -75 : linkStrum.height + 10);
-				
-			case "HUD":
-				baseX += ClientPrefs.data.comboOffset[0];
-				baseY -= ClientPrefs.data.comboOffset[1];
-		}
+		var rating:FlxSprite = new FlxSprite();
+		var score:Int = 350;
 
+		//tryna do MS based judgment due to popular demand
 		var daRating:Rating = Conductor.judgeNote(ratingsData, noteDiff / playbackRate);
+
 		totalNotesHit += daRating.ratingMod;
 		note.ratingMod = daRating.ratingMod;
-		note.rating = daRating.name;
-
 		if(!note.ratingDisabled) daRating.hits++;
-		if(daRating.noteSplash && !note.noteSplashData.disabled) spawnNoteSplashOnNote(note);
+		note.rating = daRating.name;
+		score = daRating.score;
 
-		if(!practiceMode && !cpuControlled){
-			songScore += daRating.score;
-			if(!note.ratingDisabled){
+		if(daRating.noteSplash && !note.noteSplashData.disabled)
+			spawnNoteSplashOnNote(note);
+
+		if(!practiceMode && !cpuControlled) {
+			songScore += score;
+			if(!note.ratingDisabled)
+			{
 				songHits++;
 				totalPlayed++;
 				RecalculateRating(false);
 			}
 		}
 
-		var uiPrefix:String = (stageUI != "normal") ? '${stageUI}UI/' : "";
-		var uiSuffix:String = (stageUI != "normal" && isPixel) ? '-pixel' : "";
-		var antialias:Bool = (stageUI != "normal") ? !isPixel : ClientPrefs.data.antialiasing;
+		var uiPrefix:String = "";
+		var uiSuffix:String = '';
+		var antialias:Bool = ClientPrefs.data.antialiasing;
 
-		var scaX:Float = (linkStrum.scale.x * 0.6) + 0.085;
-		var scaY:Float = (linkStrum.scale.y * 0.6) + 0.085;
-		var pixelZoomCalc:Float = isPixel ? daPixelZoom : 1;
+		if (stageUI != "normal")
+		{
+			uiPrefix = '${stageUI}UI/';
+			if (PlayState.isPixelStage) uiSuffix = '-pixel';
+			antialias = !isPixelStage;
+		}
 
-		var rating:FlxSkewedSprite = new FlxSkewedSprite();
 		rating.loadGraphic(Paths.image(uiPrefix + daRating.image + uiSuffix));
-		rating.cameras = ratingCamArr;
-		rating.visible = (!ClientPrefs.data.hideHud && showRating);
-		rating.antialiasing = (camMode == "Bellow Note") ? antialias : (isPixel ? antialias : ClientPrefs.data.antialiasing);
-		
+		rating.screenCenter();
+		rating.x = placement - 40;
+		rating.y -= 60;
 		rating.acceleration.y = 550 * playbackRate * playbackRate;
 		rating.velocity.y -= FlxG.random.int(140, 175) * playbackRate;
 		rating.velocity.x -= FlxG.random.int(0, 10) * playbackRate;
-
-		if(camMode == "Bellow Note"){
-			rating.scale.set(scaX / pixelZoomCalc, scaY / pixelZoomCalc);
-			rating.updateHitbox();
-			rating.x = linkStrum.modPos.x + (linkStrum.width - rating.width) * 0.5;
-			rating.y = baseY;
-			if(isPixel) rating.x -= rating.width / 2;
-		} else {
-			rating.x = baseX;
-			rating.y = baseY;
-			if(isPixel) rating.setGraphicSize(Std.int(rating.width * 6 * 0.85));
-		}
-		
-		rating.updateHitbox();
-		comboGroup.add(rating);
-
-		if(absNoteDiff > 20 && daRating.image != "epic"){
-			var earlyLateSpr:AttachedSprite = new AttachedSprite();
-			earlyLateSpr.loadGraphic(Paths.image(noteDiff < 0 ? "late" : "early"));
-			earlyLateSpr.copyAlpha = false;
-			earlyLateSpr.sprTracker = rating;
-			earlyLateSpr.cameras = ratingCamArr;
-			earlyLateSpr.antialiasing = ClientPrefs.data.antialiasing;
-			earlyLateSpr.alpha = 1;
-			
-			if(camMode == "Bellow Note") earlyLateSpr.scale.set(scaX / pixelZoomCalc, scaY / pixelZoomCalc);
-			
-			comboGroup.add(earlyLateSpr);
-			FlxTween.tween(earlyLateSpr, {alpha: 0}, 0.5 / playbackRate, { onComplete: function(twn:FlxTween) earlyLateSpr.destroy() });
-		}
+		rating.visible = (!ClientPrefs.data.hideHud && showRating);
+		rating.x += ClientPrefs.data.comboOffset[0];
+		rating.y -= ClientPrefs.data.comboOffset[1];
+		rating.antialiasing = antialias;
 
 		var comboSpr:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiPrefix + 'combo' + uiSuffix));
-		comboSpr.cameras = ratingCamArr;
-		comboSpr.visible = (!ClientPrefs.data.hideHud && showCombo);
-		comboSpr.antialiasing = antialias;
-		comboSpr.extraData["linkStrum"] = linkStrum;
-
+		comboSpr.screenCenter();
+		comboSpr.x = placement;
 		comboSpr.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
 		comboSpr.velocity.y -= FlxG.random.int(140, 160) * playbackRate;
+		comboSpr.visible = (!ClientPrefs.data.hideHud && showCombo);
+		comboSpr.x += ClientPrefs.data.comboOffset[0];
+		comboSpr.y -= ClientPrefs.data.comboOffset[1];
+		comboSpr.antialiasing = antialias;
+		comboSpr.y += 60;
 		comboSpr.velocity.x += FlxG.random.int(1, 10) * playbackRate;
+		comboGroup.add(rating);
 
-		if(camMode == "Bellow Note"){
-			comboSpr.scale.set(scaX, scaY);
-			comboSpr.x = rating.x + 40;
-			comboSpr.y = rating.y + 60;
-		} else {
-			comboSpr.x = baseX + 40;
-			comboSpr.y = baseY + 60;
-			comboSpr.setGraphicSize(Std.int(comboSpr.width * (isPixel ? (daPixelZoom * 0.85) : 0.7)));
+		if (!PlayState.isPixelStage)
+		{
+			rating.setGraphicSize(Std.int(rating.width * 0.7));
+			comboSpr.setGraphicSize(Std.int(comboSpr.width * 0.7));
 		}
-		
+		else
+		{
+			rating.setGraphicSize(Std.int(rating.width * daPixelZoom * 0.85));
+			comboSpr.setGraphicSize(Std.int(comboSpr.width * daPixelZoom * 0.85));
+		}
+
 		comboSpr.updateHitbox();
-		if(showCombo) comboGroup.add(comboSpr);
+		rating.updateHitbox();
 
 		var seperatedScore:Array<Int> = [];
-		if(combo >= 1000) seperatedScore.push(Math.floor(combo / 1000) % 10);
+
+		if(combo >= 1000) {
+			seperatedScore.push(Math.floor(combo / 1000) % 10);
+		}
 		seperatedScore.push(Math.floor(combo / 100) % 10);
 		seperatedScore.push(Math.floor(combo / 10) % 10);
 		seperatedScore.push(combo % 10);
 
 		var daLoop:Int = 0;
-		var maxXCoord:Float = 0;
-		var rawBaseY:Float = (FlxG.height / 2) - 60;
+		var xThing:Float = 0;
+		if (showCombo)
+			comboGroup.add(comboSpr);
 
-		for(i in seperatedScore){
-			var numScore:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiPrefix + 'num' + i + uiSuffix));
-			numScore.cameras = ratingCamArr;
-			numScore.antialiasing = antialias;
-			numScore.visible = !ClientPrefs.data.hideHud;
-			
+		for (i in seperatedScore)
+		{
+			var numScore:FlxSprite = new FlxSprite().loadGraphic(Paths.image(uiPrefix + 'num' + Std.int(i) + uiSuffix));
+			numScore.screenCenter();
+			numScore.x = placement + (43 * daLoop) - 90 + ClientPrefs.data.comboOffset[2];
+			numScore.y += 80 - ClientPrefs.data.comboOffset[3];
+
+			if (!PlayState.isPixelStage) numScore.setGraphicSize(Std.int(numScore.width * 0.5));
+			else numScore.setGraphicSize(Std.int(numScore.width * daPixelZoom));
+			numScore.updateHitbox();
+
 			numScore.acceleration.y = FlxG.random.int(200, 300) * playbackRate * playbackRate;
 			numScore.velocity.y -= FlxG.random.int(140, 160) * playbackRate;
 			numScore.velocity.x = FlxG.random.float(-5, 5) * playbackRate;
+			numScore.visible = !ClientPrefs.data.hideHud;
+			numScore.antialiasing = antialias;
 
-			if(camMode == "HUD"){
-				numScore.x = placement + (43 * daLoop) - 90 + ClientPrefs.data.comboOffset[2];
-				numScore.y = rawBaseY + 140 - ClientPrefs.data.comboOffset[3];
-			} else if(camMode == "Bellow Note") {
-				numScore.scale.set(scaX, scaY);
-				numScore.x = rating.x + (43 * daLoop) - 50;
-				numScore.y = rating.y + 80;
-			} else {
-				numScore.x = baseX + (43 * daLoop) - 90;
-				numScore.y = baseY + 140;
-			}
-
-			numScore.setGraphicSize(Std.int(numScore.width * (isPixel ? daPixelZoom : 0.5)));
-			numScore.updateHitbox();
-
-			if(showComboNum && camMode != "Bellow Note") comboGroup.add(numScore);
+			//if (combo >= 10 || combo == 0)
+			if(showComboNum)
+				comboGroup.add(numScore);
 
 			FlxTween.tween(numScore, {alpha: 0}, 0.2 / playbackRate, {
-				onComplete: function(tween:FlxTween) numScore.destroy(),
+				onComplete: function(tween:FlxTween)
+				{
+					numScore.destroy();
+				},
 				startDelay: Conductor.crochet * 0.002 / playbackRate
 			});
 
 			daLoop++;
-			if(numScore.x > maxXCoord) maxXCoord = numScore.x;
+			if(numScore.x > xThing) xThing = numScore.x;
 		}
-
-		comboSpr.x = (camMode == "Bellow Note") ? (rating.x + 50 + (43 * Math.max(0, seperatedScore.length - 1))) : (maxXCoord + 50);
-
-		FlxTween.tween(rating, {alpha: 0}, 0.2 / playbackRate, { 
-			startDelay: Conductor.crochet * 0.001 / playbackRate 
+		comboSpr.x = xThing + 50;
+		FlxTween.tween(rating, {alpha: 0}, 0.2 / playbackRate, {
+			startDelay: Conductor.crochet * 0.001 / playbackRate
 		});
-		
+
 		FlxTween.tween(comboSpr, {alpha: 0}, 0.2 / playbackRate, {
-			onComplete: function(tween:FlxTween) { 
-				comboSpr.destroy(); 
-				rating.destroy(); 
+			onComplete: function(tween:FlxTween)
+			{
+				comboSpr.destroy();
+				rating.destroy();
 			},
 			startDelay: Conductor.crochet * 0.002 / playbackRate
 		});
-
-		if(!isPixel){
-			FlxTween.cancelTweensOf(rating, ['scale.x', 'scale.y']);
-			FlxTween.tween(rating.scale, {x: rating.scale.x - 0.085, y: rating.scale.y - 0.085}, 0.5, {ease: FlxEase.expoOut});
-		}
 	}
 
 	//// Camera ////
