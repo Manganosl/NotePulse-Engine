@@ -101,7 +101,6 @@ class FunkinScript implements HscriptInterface {
 		#if PRETTY_TRACE "Log" 		=> funkin.backend.Log, #end
 		"CoolUtil"					=> funkin.backend.utils.CoolUtil,
 		"WindowUtil" 				=> funkin.backend.utils.WindowUtil,
-		"CameraUtil"				=> funkin.backend.utils.CameraUtil,
 		"NdllUtil" 					=> funkin.backend.utils.NdllUtil,
 		"CustomShader" 				=> funkin.game.shaders.CustomShader,
 		"LuaUtils" 					=> funkin.scripting.LuaUtils,
