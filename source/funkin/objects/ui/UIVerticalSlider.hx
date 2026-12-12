@@ -5,13 +5,14 @@ class UIVerticalSlider extends FlxSpriteGroup
 	public static final CHANGE_EVENT = "slider_change";
 
 	public var bar:UIRect;
+	public var barBorder:UIRect;
 	public var handleBorder:UIRect;
 	public var minText:FlxText;
 	public var maxText:FlxText;
 	public var valueText:FlxText;
 	public var handle:UIRect;
 
-	public var hoverHandleColor:FlxColor = 0xFFD8B4FE;
+	public var hoverHandleColor:FlxColor = 0xFF434647;
 
 	var _handleColor:FlxColor;
 
@@ -27,15 +28,19 @@ class UIVerticalSlider extends FlxSpriteGroup
 	public var decimals(default, set):Int = 2;
 
 	public function new(x:Float = 0, y:Float = 0, callback:Float->Void, def:Float = 0, min:Float = -999, max:Float = 999, height:Float = 200,
-			mainColor:FlxColor = 0xFF262A34, handleColor:FlxColor = 0xFFA855F7)
+			mainColor:FlxColor = 0xFF36383A, handleColor:FlxColor = 0xFF3E4142)
 	{
 		super(x, y);
 		this.onDrag = callback;
 		_handleColor = handleColor;
 
-		bar = new UIRect(20, Std.int(height), 5);
+		bar = new UIRect(20, Std.int(height), 0, UIDraw.SHADE_INSET);
 		bar.color = mainColor;
 		add(bar);
+
+		barBorder = new UIRect(20, Std.int(height), 1);
+		barBorder.color = UIDraw.border;
+		add(barBorder);
 
 		// Labels
 		minText = new FlxText(0, 0, 80, '', 8);
@@ -50,7 +55,7 @@ class UIVerticalSlider extends FlxSpriteGroup
 
 		valueText = new FlxText(0, 0, 80, '', 8);
 		valueText.alignment = CENTER;
-		valueText.color = handleColor;
+		valueText.color = UIDraw.text;
 		add(valueText);
 
 		labelText = new FlxText(0, 0, 100, '', 8);
@@ -58,12 +63,11 @@ class UIVerticalSlider extends FlxSpriteGroup
 		labelText.color = UIDraw.text2;
 		add(labelText);
 
-		handleBorder = new UIRect(24, 12, 6);
-		handleBorder.color = 0xFF0C0D10;
-		handleBorder.alpha = 0.6;
+		handleBorder = new UIRect(22, 10);
+		handleBorder.color = UIDraw.border;
 		add(handleBorder);
 
-		handle = new UIRect(20, 8, 4);
+		handle = new UIRect(20, 8, 0, UIDraw.SHADE_GRADIENT);
 		handle.color = handleColor;
 		add(handle);
 
@@ -104,8 +108,7 @@ class UIVerticalSlider extends FlxSpriteGroup
 
 		var active:Bool = overBar || movingHandle;
 		handle.color = active ? hoverHandleColor : _handleColor;
-		handleBorder.color = active ? UIDraw.accent : 0xFF0C0D10;
-		handleBorder.alpha = active ? 0.9 : 0.6;
+		handleBorder.color = active ? UIDraw.accent : UIDraw.border;
 
 		if (FlxG.mouse.justMoved || FlxG.mouse.justPressed || forceNextUpdate)
 		{
@@ -164,8 +167,10 @@ class UIVerticalSlider extends FlxSpriteGroup
 		handle.y = bar.y + travel * t;
 		handle.x = bar.x + bar.width / 2 - handle.width / 2;
 		valueText.y = handle.y + handle.height / 2 - valueText.height / 2;
-		handleBorder.x = handle.x - 2;
-		handleBorder.y = handle.y - 2;
+		handleBorder.x = handle.x - 1;
+		handleBorder.y = handle.y - 1;
+		barBorder.x = bar.x;
+		barBorder.y = bar.y;
 	}
 
 	function set_decimals(v:Int)

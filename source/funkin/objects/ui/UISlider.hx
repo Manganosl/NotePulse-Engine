@@ -6,6 +6,7 @@ class UISlider extends FlxSpriteGroup
 
 	public var bar:UIRect;
 	public var fill:UIRect;
+	public var barBorder:UIRect;
 	public var handleBorder:UIRect;
 	public var minText:FlxText;
 	public var maxText:FlxText;
@@ -22,50 +23,53 @@ class UISlider extends FlxSpriteGroup
 	public var max(default, set):Float = 999;
 	public var decimals(default, set):Int = 2;
 
-	public var hoverHandleColor:FlxColor = 0xFFD8B4FE;
+	public var hoverHandleColor:FlxColor = 0xFF434647;
 
 	var _handleColor:FlxColor;
 	var _hitArea:flixel.FlxObject;
 
 	public function new(x:Float = 0, y:Float = 0, callback:Float->Void, def:Float = 0, min:Float = -999, max:Float = 999, wid:Float = 200,
-			mainColor:FlxColor = 0xFF262A34, handleColor:FlxColor = 0xFFA855F7)
+			mainColor:FlxColor = 0xFF36383A, handleColor:FlxColor = 0xFF3E4142)
 	{
 		super(x, y);
 		this.onDrag = callback;
 		_handleColor = handleColor;
 		_hitArea = new flixel.FlxObject(0, 0, wid, 18);
 
-		bar = new UIRect(Std.int(wid), 5, 2);
+		bar = new UIRect(Std.int(wid), 6, 0, UIDraw.SHADE_INSET);
 		bar.color = mainColor;
 		add(bar);
 
-		fill = new UIRect(1, 5, 2);
+		fill = new UIRect(1, 4, 0, UIDraw.SHADE_GRADIENT);
 		fill.color = UIDraw.accentDark;
 		add(fill);
 
+		barBorder = new UIRect(Std.int(wid), 6, 1);
+		barBorder.color = UIDraw.border;
+		add(barBorder);
+
 		minText = new FlxText(0, 0, 80, '', 8);
 		minText.alignment = CENTER;
-		minText.color = 0xFFF1F1F5;
+		minText.color = UIDraw.text2;
 		add(minText);
 		maxText = new FlxText(0, 0, 80, '', 8);
 		maxText.alignment = CENTER;
-		maxText.color = 0xFFF1F1F5;
+		maxText.color = UIDraw.text2;
 		add(maxText);
 		valueText = new FlxText(0, 0, 80, '', 8);
 		valueText.alignment = CENTER;
-		valueText.color = handleColor;
+		valueText.color = UIDraw.text;
 		add(valueText);
 		labelText = new FlxText(0, 0, wid, '', 8);
 		labelText.alignment = CENTER;
-		labelText.color = 0xFFF1F1F5;
+		labelText.color = UIDraw.text2;
 		add(labelText);
 
-		handleBorder = new UIRect(16, 16, 8);
-		handleBorder.color = 0xFF0C0D10;
-		handleBorder.alpha = 0.6;
+		handleBorder = new UIRect(12, 16);
+		handleBorder.color = UIDraw.border;
 		add(handleBorder);
 
-		handle = new UIRect(12, 12, 6);
+		handle = new UIRect(10, 14, 0, UIDraw.SHADE_GRADIENT);
 		handle.color = handleColor;
 		add(handle);
 
@@ -107,6 +111,7 @@ class UISlider extends FlxSpriteGroup
 			Mouse.cursor = MouseCursor.DEFAULT;
 		}
 		handle.color = (overBar || movingHandle) ? hoverHandleColor : _handleColor;
+		handleBorder.color = (overBar || movingHandle) ? UIDraw.accent : UIDraw.border;
 
 		if (FlxG.mouse.justMoved || FlxG.mouse.justPressed || forceNextUpdate)
 		{
@@ -175,13 +180,16 @@ class UISlider extends FlxSpriteGroup
 
 	function _syncHandleVisuals()
 	{
-		handleBorder.x = handle.x - 2;
-		handleBorder.y = handle.y - 2;
+		handleBorder.x = handle.x - 1;
+		handleBorder.y = handle.y - 1;
 
-		fill.x = bar.x;
-		fill.y = bar.y;
-		var fillWidth:Float = Math.max(1, (handle.x + handle.width / 2) - bar.x);
-		fill.setGraphicSize(Std.int(fillWidth), Std.int(bar.height));
+		barBorder.x = bar.x;
+		barBorder.y = bar.y;
+
+		fill.x = bar.x + 1;
+		fill.y = bar.y + 1;
+		var fillWidth:Float = Math.max(1, (handle.x + handle.width / 2) - bar.x - 1);
+		fill.setGraphicSize(Std.int(fillWidth), Std.int(bar.height - 2));
 		fill.updateHitbox();
 	}
 

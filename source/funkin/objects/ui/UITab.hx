@@ -14,8 +14,8 @@ class UITab extends UIRect
 
 	public function new(name:String)
 	{
-		super(1, 1, 5, 0, 2);
-		color = 0xFF3A3F4F;
+		super(1, 1);
+		color = UIDraw.panelSolid;
 		alpha = 0;
 
 		@:bypassAccessor this.name = name;

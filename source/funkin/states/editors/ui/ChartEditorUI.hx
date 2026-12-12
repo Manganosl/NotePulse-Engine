@@ -1284,7 +1284,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					check.checked = charter.waveformEnabled;
 					state.add(check);
 
-					var waveformC:String = '6600FF';
+					var waveformC:String = '415982';
 					if(charter.chartEditorSave.data.waveformColor != null)
 						waveformC = charter.chartEditorSave.data.waveformColor;
 
@@ -1584,7 +1584,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 		upperBox.canMove = false;
 		upperBox.border.visible = false;
 		upperBox.bg.visible = false;
-		upperBox.shadow.visible = upperBox.headerLine.visible = false;
+		upperBox.headerLine.visible = false;
 		add(upperBox);
 
 		////// for main box
@@ -2786,7 +2786,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 
 	function addHeader(group:FlxSpriteGroup, x:Float, y:Float, width:Int, title:String){
 		var label:FlxText = new FlxText(x, y, width, title.toUpperCase(), 8);
-		label.color = 0xFFA855F7;
+		label.color = 0xFF415982;
 		group.add(label);
 
 		var line:FlxSprite = new FlxSprite(x, y + 12).makeGraphic(1, 1, 0xFF3A3F52);

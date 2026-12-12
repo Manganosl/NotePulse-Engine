@@ -31,32 +31,32 @@ class UICountdown extends FlxSpriteGroup
 		onCancel = cancelledCallback;
 
 		border = new FlxSprite(-1, -1).makeGraphic(1, 1, FlxColor.WHITE);
-		border.color = 0xFF3A3F52;
-		border.alpha = 0.55;
+		border.color = UIDraw.border;
+		border.alpha = 1;
 		border.scale.set(width + 2, height + 2);
 		border.updateHitbox();
 		add(border);
 
 		bg = new FlxSprite().makeGraphic(width, height, FlxColor.WHITE);
-		bg.color = 0xFF1C1F27;
+		bg.color = UIDraw.panel;
 		bg.alpha = 0.78;
 		add(bg);
 
 		progressTrack = new FlxSprite(0, 6).makeGraphic(width, 4, FlxColor.WHITE);
-		progressTrack.color = 0xFF262A34;
+		progressTrack.color = 0xFF36383A;
 		progressTrack.alpha = 0.7;
 		add(progressTrack);
 
 		progressBar = new FlxSprite(0, 6).makeGraphic(width, 4, FlxColor.WHITE);
-		progressBar.color = 0xFFA855F7;
+		progressBar.color = UIDraw.accentDark;
 		add(progressBar);
 
 		label = new FlxText(0, height / 2 - 20, width, text);
-		label.setFormat(null, 16, 0xFFF1F1F5, "center");
+		label.setFormat(null, 16, UIDraw.text, "center");
 		add(label);
 
 		countdownText = new FlxText(0, height / 2 + 5, width, Std.string(Std.int(seconds)));
-		countdownText.setFormat(null, 14, 0xFFF1F1F5, "center");
+		countdownText.setFormat(null, 14, UIDraw.text, "center");
 		add(countdownText);
 
 		FlxG.sound.play(Paths.sound('chartingSounds/openWindow'));

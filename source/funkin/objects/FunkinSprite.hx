@@ -11,6 +11,7 @@ import openfl.geom.Vector3D;
 import animate.FlxAnimate;
 import flixel.FlxCamera;
 import flixel.graphics.tile.FlxDrawTrianglesItem.DrawData;
+import flixel.system.FlxAssets.FlxGraphicAsset;
 import funkin.objects.notes.NoteSilhouette;
 
 // Original 3D code from https://github.com/dotaxel/Flixel-3DSprites/blob/main/source/flixel/FlxSprite3D.hx
@@ -332,6 +333,16 @@ class FunkinSprite extends FlxAnimate
 	{
 		return super.isSimpleRender(camera) && !matrixExposed && angle3D.x == 0 && angle3D.y == 0 && angle3D.z == 0 && skew.x == 0 && skew.y == 0
 			&& skewOffset.x == 0 && skewOffset.y == 0;
+	}
+
+	override public function loadGraphic(graphic:FlxGraphicAsset, animated = false, frameWidth = 0, frameHeight = 0, unique = false, ?key:String):FunkinSprite
+	{
+		return cast super.loadGraphic(graphic, animated, frameWidth, frameHeight, unique, key);
+	}
+
+	override public function makeGraphic(width:Int, height:Int, color = FlxColor.WHITE, unique = false, ?key:String):FunkinSprite
+	{
+		return cast super.makeGraphic(width, height, color, unique, key);
 	}
 
 	override function destroy():Void

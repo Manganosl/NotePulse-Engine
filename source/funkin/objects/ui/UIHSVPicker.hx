@@ -60,16 +60,16 @@ class UIHSVPicker extends FlxSpriteGroup
 	{
 		super(x, y);
 
-		bg = new UIRect(width, headerHeight, UIDraw.radius);
+		bg = new UIRect(width, headerHeight);
 		bg.color = UIDraw.border;
 		add(bg);
 
-		inner = new UIRect(width - 2, headerHeight - 2, UIDraw.radius - 1);
+		inner = new UIRect(width - 2, headerHeight - 2, 0, UIDraw.SHADE_GRADIENT);
 		inner.setPosition(1, 1);
-		inner.color = UIDraw.inputBg;
+		inner.color = UIDraw.panel2;
 		add(inner);
 
-		preview = new UIRect(22, headerHeight - 8, 3);
+		preview = new UIRect(22, headerHeight - 8);
 		preview.setPosition(4, 4);
 		add(preview);
 
@@ -156,32 +156,32 @@ class UIHSVPicker extends FlxSpriteGroup
 
 		var panelH:Int = Std.int(rgbY + hexField.bg.height + panelPadding - panelY);
 
-		panelBorder = new UIRect(panelW, panelH, UIDraw.radius);
+		panelBorder = new UIRect(panelW, panelH);
 		panelBorder.setPosition(0, panelY);
-		panelBorder.color = UIDraw.border2;
+		panelBorder.color = UIDraw.accent;
 
-		panelBG = new UIRect(panelW - 2, panelH - 2, UIDraw.radius - 1);
+		panelBG = new UIRect(panelW - 2, panelH - 2);
 		panelBG.setPosition(1, panelY + 1);
 		panelBG.color = UIDraw.panel;
 
 		svSquare = new FlxSprite(svX, svY);
-		svRing = new UIRect(svSize + 2, svSize + 2, 3, 1);
+		svRing = new UIRect(svSize + 2, svSize + 2, 1);
 		svRing.setPosition(svX - 1, svY - 1);
-		svRing.color = UIDraw.border2;
+		svRing.color = UIDraw.border;
 
 		hueBar = new FlxSprite(svX, hueY);
-		hueRing = new UIRect(svSize + 2, hueHeight + 2, 3, 1);
+		hueRing = new UIRect(svSize + 2, hueHeight + 2, 1);
 		hueRing.setPosition(svX - 1, hueY - 1);
-		hueRing.color = UIDraw.border2;
+		hueRing.color = UIDraw.border;
 
 		svCursor = new FlxSprite();
 		svCursor.makeGraphic(14, 14, FlxColor.TRANSPARENT);
-		FlxSpriteUtil.drawCircle(svCursor, 7, 7, 5, FlxColor.TRANSPARENT, {thickness: 3, color: 0xFF14161C});
+		FlxSpriteUtil.drawCircle(svCursor, 7, 7, 5, FlxColor.TRANSPARENT, {thickness: 3, color: 0xFF222426});
 		FlxSpriteUtil.drawCircle(svCursor, 7, 7, 5, FlxColor.TRANSPARENT, {thickness: 1.5, color: FlxColor.WHITE});
 
 		hueCursor = new FlxSprite();
 		hueCursor.makeGraphic(4, hueHeight + 6, FlxColor.TRANSPARENT);
-		FlxSpriteUtil.drawRect(hueCursor, 0, 0, 4, hueHeight + 6, 0xFF14161C);
+		FlxSpriteUtil.drawRect(hueCursor, 0, 0, 4, hueHeight + 6, 0xFF222426);
 		FlxSpriteUtil.drawRect(hueCursor, 1, 1, 2, hueHeight + 4, FlxColor.WHITE);
 
 		_panel = [panelBorder, panelBG, svSquare, svRing, hueBar, hueRing, hexLabel, hexField];
@@ -216,7 +216,8 @@ class UIHSVPicker extends FlxSpriteGroup
 			isPointer = false;
 			Mouse.cursor = MouseCursor.DEFAULT;
 		}
-		bg.color = isOpen ? UIDraw.accent : (overHeader ? UIDraw.border2 : UIDraw.border);
+		bg.color = isOpen ? UIDraw.accent : UIDraw.border;
+		inner.color = overHeader ? UIDraw.panel3 : UIDraw.panel2;
 
 		if (FlxG.mouse.justPressed && overHeader)
 		{

@@ -337,17 +337,15 @@ class UIRadioItem extends UICheckBox
 	{
 		super(x, y, label, textWid);
 		broadcastCheckBoxEvent = false;
-		box.radius = 8;
-		boxBorder.radius = 8;
 		UIDraw.glyph(tick, 'dot', 16);
-		tick.color = UIDraw.accent;
+		tick.color = UIDraw.text;
 		boxGraphic();
 	}
 
 	override function boxGraphic()
 	{
-		box.color = isPointer ? UIDraw.panel3 : UIDraw.inputBg;
-		boxBorder.color = (checked || isPointer) ? UIDraw.accent : UIDraw.border2;
+		box.color = UIDraw.inputBg;
+		boxBorder.color = isPointer ? UIDraw.accent : UIDraw.border;
 		tick.visible = checked;
 		if (text != null)
 			text.color = isPointer ? UIDraw.text : UIDraw.text2;

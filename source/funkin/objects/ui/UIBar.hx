@@ -24,7 +24,7 @@ class UIBar extends FlxSpriteGroup
 	public var decimals(default, set):Int = 2;
 
 	public function new(x:Float = 0, y:Float = 0, callback:Float->Void, def:Float = 0, min:Float = -999, max:Float = 999, wid:Float = 200,
-			mainColor:FlxColor = 0xFFBFC3CC, handleColor:FlxColor = 0xFF8000FF)
+			mainColor:FlxColor = 0xFF36383A, handleColor:FlxColor = 0xFFBBBBBB)
 	{
 		super(x, y);
 		this.onDrag = callback;
@@ -38,16 +38,16 @@ class UIBar extends FlxSpriteGroup
 		barFilled = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
 		barFilled.scale.set(0, 6);
 		barFilled.updateHitbox();
-		barFilled.color = 0xFF8000FF;
+		barFilled.color = UIDraw.accentDark;
 		add(barFilled);
 
 		minText = new FlxText(0, 0, 80, '', 8);
 		minText.alignment = CENTER;
-		minText.color = mainColor;
+		minText.color = UIDraw.text2;
 		add(minText);
 		maxText = new FlxText(0, 0, 80, '', 8);
 		maxText.alignment = CENTER;
-		maxText.color = mainColor;
+		maxText.color = UIDraw.text2;
 		add(maxText);
 		valueText = new FlxText(0, 0, 80, '', 8);
 		valueText.alignment = CENTER;
@@ -58,7 +58,8 @@ class UIBar extends FlxSpriteGroup
 		add(labelText);
 
 		handle = new FlxSprite().makeGraphic(20, 20, FlxColor.TRANSPARENT);
-		FlxSpriteUtil.drawCircle(handle, 10, 10, 9, 0xFF8000FF, {thickness: 2, color: 0xFF14161C});
+		FlxSpriteUtil.drawRoundRect(handle, 4, 2, 12, 16, 2, 2, 0xFF222426);
+		FlxSpriteUtil.drawRoundRect(handle, 5, 3, 10, 14, 1, 1, 0xFF3E4142);
 		handle.updateHitbox();
 		add(handle);
 

@@ -15,35 +15,35 @@ class UIButton extends FlxSpriteGroup
 	public var onClick:Void->Void;
 
 	public var clickStyle:UIStyleData = {
-		bgColor: 0xFF6D28D9,
-		textColor: 0xFFF1F1F5,
+		bgColor: 0xFF393C3C,
+		textColor: 0xFFBBBBBB,
 		bgAlpha: 1
 	};
 	public var hoverStyle:UIStyleData = {
-		bgColor: 0xFF3A3F4F,
-		textColor: 0xFFFFFFFF,
+		bgColor: 0xFF434647,
+		textColor: 0xFFBBBBBB,
 		bgAlpha: 1
 	};
 	public var normalStyle:UIStyleData = {
-		bgColor: 0xFF2A2E39,
-		textColor: 0xFFD6D8E2,
+		bgColor: 0xFF3E4142,
+		textColor: 0xFFAAAAAA,
 		bgAlpha: 1
 	};
 
 	public var border:UIRect;
 
-	public var normalBorderColor:FlxColor = 0xFF3C3F4D;
-	public var hoverBorderColor:FlxColor = 0xFFA855F7;
+	public var normalBorderColor:FlxColor = 0xFF222426;
+	public var hoverBorderColor:FlxColor = 0xFF222426;
 	public var disabledAlpha:Float = 0.4;
 	public var disabled(default, set):Bool = false;
 
 	public function new(x:Float = 0, y:Float = 0, label:String = '', ?onClick:Void->Void = null, ?wid:Int = 80, ?hei:Int = 20)
 	{
 		super(x, y);
-		bg = new UIRect(wid, hei, 6);
+		bg = new UIRect(wid, hei, 0, UIDraw.SHADE_GRADIENT);
 		add(bg);
-		bg.color = 0xFF2A2E39;
-		border = new UIRect(wid, hei, 6, 1);
+		bg.color = 0xFF3E4142;
+		border = new UIRect(wid, hei, 1);
 		border.color = normalBorderColor;
 		add(border);
 
@@ -83,6 +83,7 @@ class UIButton extends FlxSpriteGroup
 		{
 			forceCheckNext = true;
 			isClicked = false;
+			bg.shade = UIDraw.SHADE_GRADIENT;
 		}
 
 		if (forceCheckNext || FlxG.mouse.justMoved || FlxG.mouse.justPressed)
@@ -108,6 +109,7 @@ class UIButton extends FlxSpriteGroup
 				if (FlxG.mouse.justPressed)
 				{
 					isClicked = true;
+					bg.shade = UIDraw.SHADE_INSET;
 					bg.color = clickStyle.bgColor;
 					bg.alpha = clickStyle.bgAlpha;
 					text.color = clickStyle.textColor;
@@ -144,6 +146,7 @@ class UIButton extends FlxSpriteGroup
 			return v;
 		disabled = v;
 		isClicked = false;
+		bg.shade = UIDraw.SHADE_GRADIENT;
 		bg.color = normalStyle.bgColor;
 		border.color = normalBorderColor;
 		bg.alpha = v ? normalStyle.bgAlpha * disabledAlpha : normalStyle.bgAlpha;

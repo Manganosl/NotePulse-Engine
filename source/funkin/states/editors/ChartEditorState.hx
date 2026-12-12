@@ -87,20 +87,8 @@ class ChartEditorState extends MusicBeatState {
 			'No Animation',
 			'Ghost Note'
 		];
-	
-		public static function parseJSON(data:String, path:String = null, extra:Dynamic = null):SwagSong {
-		// Lightweight JSON parsing fallback -- returns a dynamic cast to SwagSong.
-		return cast haxe.Json.parse(data);
-	}
 
-	public static function convert(from:Dynamic):Void {
-		// Backwards-compat conversion helper. If the loaded object is a SwagSong-like structure,
-		// set PlayState.SONG to it for editor usage.
-		if(from != null) PlayState.SONG = cast from;
-	}
-
-	public static final defaultEvents:Array<Array<String>> =
-	[
+	public static final defaultEvents:Array<Array<String>> = [
 		['', "Nothing. Yep, that's right."], //Always leave this one empty pls
 		['Dadbattle Spotlight', "Used in Dad Battle,\nValue 1: 0/1 = ON/OFF,\n2 = Target Dad\n3 = Target BF"],
 		['Hey!', "Plays the \"Hey!\" animation from Bopeebo,\nValue 1: BF = Only Boyfriend, GF = Only Girlfriend,\nSomething else = Both.\nValue 2: Custom animation duration,\nleave it blank for 0.6s"],
@@ -108,6 +96,7 @@ class ChartEditorState extends MusicBeatState {
 		['Philly Glow', "Exclusive to Week 3\nValue 1: 0/1/2 = OFF/ON/Reset Gradient\n \nNo, i won't add it to other weeks."],
 		['Kill Henchmen', "For Mom's songs, don't use this please, i love them :("],
 		['Add Camera Zoom', "Used on MILF on that one \"hard\" part\nValue 1: Camera zoom add (Default: 0.015)\nValue 2: UI zoom add (Default: 0.03)\nLeave the values blank if you want to use Default."],
+		['Camera Zoom', ""],
 		['BG Freaks Expression', "Should be used only in \"school\" Stage!"],
 		['Trigger BG Ghouls', "Should be used only in \"schoolEvil\" Stage!"],
 		['Play Animation', "Plays an animation on a Character,\nonce the animation is completed,\nthe animation changes to Idle\n\nValue 1: Animation to play.\nValue 2: Character (Dad, BF, GF)"],
@@ -327,7 +316,7 @@ class ChartEditorState extends MusicBeatState {
 
 		createGrids();
 		
-		selectionBox = new FlxSprite().makeGraphic(1, 1, 0xFF8000FF);
+		selectionBox = new FlxSprite().makeGraphic(1, 1, 0xFF415982);
 		selectionBox.alpha = 0.4;
 		selectionBox.blend = ADD;
 		selectionBox.visible = false;
@@ -3169,7 +3158,7 @@ class ChartEditorState extends MusicBeatState {
 	var modchartCheckBox:UICheckBox;
 	function editorPlayStatePrompt(){
 		FlxG.sound.play(Paths.sound('chartingSounds/openWindow'));
-		openSubState(new BasePrompt(420, 200, 'Preview\nChoose the strums to play.', function(state:BasePrompt){
+		openSubState(new BasePrompt((420 * (PlayState.SONG.lanes >= 3 ? 1.3 : 1)), 200, 'Preview\nChoose the strums to play.', function(state:BasePrompt){
 			var btnY = 390;
 			var buttons:Array<UIButton> = [];
 
@@ -3185,8 +3174,7 @@ class ChartEditorState extends MusicBeatState {
 				openEditorPlayState(1);
 			}));
 
-			if (PlayState.SONG.lanes >= 3){
-				state.panel.scale.x *= 1.3;
+			if(PlayState.SONG.lanes >= 3){
 				buttons.push(new UIButton(0, btnY, 'Girlfriend', function(){
 					openEditorPlayState(2);
 				}));

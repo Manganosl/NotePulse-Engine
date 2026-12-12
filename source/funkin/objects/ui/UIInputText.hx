@@ -50,6 +50,7 @@ class UIInputText extends FlxSpriteGroup
 	public var onChange:String->String->Void;
 
 	public var fieldWidth(default, set):Int = 0;
+	public var alignCenter(default, set):Bool = false;
 	public var maxLength(default, set):Int = 0;
 	public var passwordMask(default, set):Bool = false;
 	public var text(default, set):String = null;
@@ -60,16 +61,16 @@ class UIInputText extends FlxSpriteGroup
 
 	public var selectedFormat:FlxTextFormat = new FlxTextFormat(FlxColor.WHITE);
 
-	public var borderColor:FlxColor = 0xFF3C3F4D;
-	public var hoverBorderColor:FlxColor = 0xFF5B6073;
-	public var focusBorderColor:FlxColor = 0xFFA855F7;
+	public var borderColor:FlxColor = 0xFF222426;
+	public var hoverBorderColor:FlxColor = 0xFF383B3C;
+	public var focusBorderColor:FlxColor = 0xFF3C5177;
 
 	public function new(x:Float = 0, y:Float = 0, wid:Int = 100, ?text:String = '', size:Int = 8)
 	{
 		super(x, y);
-		this.bg = new UIRect(1, 1, UIDraw.radius);
+		this.bg = new UIRect(1, 1);
 		this.bg.color = borderColor;
-		this.behindText = new UIRect(1, 1, UIDraw.radius - 1);
+		this.behindText = new UIRect(1, 1, 0, UIDraw.SHADE_INSET);
 		this.behindText.setPosition(1, 1);
 		this.behindText.color = UIDraw.inputBg;
 		this.selection = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
@@ -85,8 +86,8 @@ class UIInputText extends FlxSpriteGroup
 		this.textObj.textField.selectable = false;
 		this.textObj.textField.wordWrap = false;
 		this.textObj.textField.multiline = false;
-		this.selection.color = UIDraw.accentDark;
-		this.selection.alpha = 0.65;
+		this.selection.color = UIDraw.selection;
+		this.selection.alpha = 1;
 
 		@:bypassAccessor fieldWidth = wid;
 		setGraphicSize(wid + 2, this.textObj.height + 2);
@@ -476,7 +477,7 @@ class UIInputText extends FlxSpriteGroup
 				var lastBound:Float = 0;
 				var textObjX:Float = textObj.getScreenPosition(camera).x;
 				var mousePosX:Float = FlxG.mouse.getScreenPosition(camera).x;
-				var txtX:Float = textObjX - textObj.textField.scrollH;
+				var txtX:Float = textObjX - textObj.textField.scrollH + alignOffset();
 
 				for (i => bound in _boundaries)
 				{
@@ -555,7 +556,7 @@ class UIInputText extends FlxSpriteGroup
 		if (caret != null && caret.exists)
 		{
 			caret.y = textObj.y + 2;
-			caret.x = textObj.x + 1 - textObj.textField.scrollH;
+			caret.x = textObj.x + 1 - textObj.textField.scrollH + alignOffset();
 			if (caretIndex > 0)
 				caret.x += _boundaries[Std.int(Math.max(0, Math.min(_boundaries.length - 1, caretIndex - 1)))];
 		}
@@ -563,7 +564,7 @@ class UIInputText extends FlxSpriteGroup
 		if (selection != null && selection.exists)
 		{
 			selection.y = textObj.y + 2;
-			selection.x = textObj.x + 1 - textObj.textField.scrollH;
+			selection.x = textObj.x + 1 - textObj.textField.scrollH + alignOffset();
 			if (selectIndex > 0)
 				selection.x += _boundaries[Std.int(Math.max(0, Math.min(_boundaries.length - 1, selectIndex - 1)))];
 
@@ -667,6 +668,27 @@ class UIInputText extends FlxSpriteGroup
 			if (caret != null && caret.exists)
 				caret.updateHitbox();
 		}
+	}
+
+	function alignOffset():Float
+	{
+		if (!alignCenter || textObj == null || !textObj.exists)
+			return 0;
+		return Math.max(0, (textObj.textField.width - 4 - textObj.textField.textWidth) * 0.5);
+	}
+
+	function set_alignCenter(v:Bool)
+	{
+		if (textObj != null)
+		{
+			if (v)
+				textObj.alignment = CENTER;
+			else
+				textObj.alignment = LEFT;
+		}
+		alignCenter = v;
+		updateCaret();
+		return v;
 	}
 
 	function set_fieldWidth(v:Int)

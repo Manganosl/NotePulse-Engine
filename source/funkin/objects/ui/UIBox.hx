@@ -26,19 +26,19 @@ class UIBox extends FlxSpriteGroup
 	public var bg:UIRect;
 
 	public var selectedStyle:UIStyleData = {
-		bgColor: 0xFF8000FF,
-		textColor: 0xFFF1F1F5,
+		bgColor: 0xFF3D3F41,
+		textColor: 0xFFD4D4D4,
 		bgAlpha: 1
 	};
 	public var hoverStyle:UIStyleData = {
-		bgColor: 0xFF3A3F4F,
-		textColor: 0xFFFFFFFF,
-		bgAlpha: 0.85
+		bgColor: 0xFF3D3F41,
+		textColor: 0xFFBBBBBB,
+		bgAlpha: 1
 	};
 	public var unselectedStyle:UIStyleData = {
-		bgColor: 0xFF2A2E39,
-		textColor: 0xFFF1F1F5,
-		bgAlpha: 0
+		bgColor: 0xFF313335,
+		textColor: 0xFFAAAAAA,
+		bgAlpha: 1
 	};
 
 	public var canMove:Bool = true;
@@ -49,13 +49,10 @@ class UIBox extends FlxSpriteGroup
 	public var border:UIRect;
 	public var borderThickness:Int = 1;
 
-	public var shadow:UIRect;
-	public var shadowOffset:Int = 3;
-
 	public var headerLine:FlxSprite;
 
-	public var activeTabColor:FlxColor = 0xFF3A3F4F;
-	public var inactiveTextColor:FlxColor = 0xFF9CA1B3;
+	public var activeTabColor:FlxColor = 0xFF3D3F41;
+	public var inactiveTextColor:FlxColor = 0xFFAAAAAA;
 
 	public var animate:Bool = true;
 	public var tabSlideAmount:Float = 8;
@@ -83,9 +80,9 @@ class UIBox extends FlxSpriteGroup
 	var _indicatorRight:Float = 0;
 	var _indicatorOffsetY:Float = 0;
 
-	public var indicatorHeight:Int = 3;
+	public var indicatorHeight:Int = 2;
 	public var indicatorLerpSpeed:Float = 0.2;
-	public var indicatorInset:Int = 6;
+	public var indicatorInset:Int = 0;
 
 	public var openCloseAnimDuration:Float = 0.12;
 	public var tabSwitchPunchAmount:Float = 5;
@@ -97,29 +94,23 @@ class UIBox extends FlxSpriteGroup
 	{
 		super(x, y);
 
-		shadow = new UIRect(width, height, UIDraw.radius + 2);
-		shadow.setPosition(shadowOffset, shadowOffset);
-		shadow.color = FlxColor.BLACK;
-		shadow.alpha = 0.3;
-		add(shadow);
-
-		bg = new UIRect(width, height, UIDraw.radius);
-		bg.color = 0xFF1C1F27;
+		bg = new UIRect(width, height);
+		bg.color = UIDraw.panel;
 		bg.alpha = 0.94;
 		add(bg);
 
-		border = new UIRect(width, height, UIDraw.radius, borderThickness);
-		border.color = 0xFF3C3F4D;
+		border = new UIRect(width, height, borderThickness);
+		border.color = UIDraw.border;
 		add(border);
 
 		headerLine = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-		headerLine.color = 0xFF3C3F4D;
-		headerLine.alpha = 0.8;
+		headerLine.color = UIDraw.border;
+		headerLine.alpha = 1;
 		add(headerLine);
 
-		scrollbar = new UIRect(4, 24, 2);
+		scrollbar = new UIRect(4, 24);
 		scrollbar.color = UIDraw.border2;
-		scrollbar.alpha = 0.85;
+		scrollbar.alpha = 1;
 		scrollbar.visible = false;
 
 		if (tabs != null)
@@ -429,13 +420,13 @@ class UIBox extends FlxSpriteGroup
 		{
 			targetLeft = 0;
 			targetRight = bg.width;
-			targetY = tabHeight - indicatorHeight;
+			targetY = 0;
 		}
 		else
 		{
 			targetLeft = selectedTab.x - x + indicatorInset;
 			targetRight = selectedTab.x - x + selectedTab.width - indicatorInset;
-			targetY = (selectedTab.y - y) + selectedTab.height - indicatorHeight;
+			targetY = (selectedTab.y - y);
 		}
 
 		_indicatorLeft = CoolUtil.fpsLerp(_indicatorLeft, targetLeft, indicatorLerpSpeed);
@@ -453,7 +444,7 @@ class UIBox extends FlxSpriteGroup
 		tabIndicator.setGraphicSize(Std.int(newWidth), Std.int(punchedHeight));
 		tabIndicator.updateHitbox();
 		tabIndicator.x = x + _indicatorLeft;
-		tabIndicator.y = y + _indicatorOffsetY - _indicatorPunch;
+		tabIndicator.y = y + _indicatorOffsetY;
 	}
 
 	function snapIndicatorToSelected()
@@ -462,13 +453,13 @@ class UIBox extends FlxSpriteGroup
 		{
 			_indicatorLeft = 0;
 			_indicatorRight = bg.width;
-			_indicatorOffsetY = tabHeight - indicatorHeight;
+			_indicatorOffsetY = 0;
 		}
 		else
 		{
 			_indicatorLeft = selectedTab.x - x + indicatorInset;
 			_indicatorRight = selectedTab.x - x + selectedTab.width - indicatorInset;
-			_indicatorOffsetY = (selectedTab.y - y) + selectedTab.height - indicatorHeight;
+			_indicatorOffsetY = (selectedTab.y - y);
 		}
 
 		tabIndicator.setGraphicSize(Std.int(Math.max(1, _indicatorRight - _indicatorLeft)), indicatorHeight);
@@ -564,7 +555,7 @@ class UIBox extends FlxSpriteGroup
 	public function resize(width:Dynamic, height:Dynamic)
 	{
 		_originalHeight = height;
-		for (sprite in [bg, border, shadow])
+		for (sprite in [bg, border])
 			sprite.setGraphicSize(width, height);
 		updateTabs();
 	}
@@ -636,7 +627,7 @@ class UIBox extends FlxSpriteGroup
 	function applyBoxHeight(h:Float):Void
 	{
 		var w:Float = bg.width;
-		for (sprite in [bg, border, shadow])
+		for (sprite in [bg, border])
 			sprite.setGraphicSize(w, h);
 	}
 

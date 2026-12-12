@@ -187,7 +187,8 @@ class WeekData {
 
 	//Used on LoadingState, nothing really too relevant
 	public static function getCurrentWeek():WeekData {
-		return weeksLoaded.get(weeksList[PlayState.storyWeek]);
+		final name:String = weeksList[PlayState.storyWeek];
+		return name != null ? weeksLoaded.get(name) : null;
 	}
 
 	public static function setDirectoryFromWeek(?data:WeekData = null) {

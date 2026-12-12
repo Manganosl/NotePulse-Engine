@@ -39,19 +39,26 @@ class Prompt extends BasePrompt
 		this.yesFunction = yesFunction;
 		this.noFunction = noFunction;
 		super(420, 170, title, promptCreate, null, null, headerTitle);
+		footerHeight = 44;
 	}
 
 	function promptCreate(_)
 	{
-		var btnY = Math.round(panelY + _sizeY - 38);
+		var btnY = Math.round(panelY + _sizeY - 1 - footerHeight + (footerHeight - 20) * 0.5);
 
 		var btn:UIButton = new UIButton(0, btnY, _yesTxt, function() {
 			if(yesFunction != null) yesFunction();
 			yesFunction = null;
 			close();
 		});
-		btn.normalStyle.bgColor = FlxColor.RED;
-		btn.normalStyle.textColor = FlxColor.WHITE;
+		btn.normalStyle.bgColor = 0xFF5A1C28;
+		btn.normalStyle.textColor = 0xFFE6E6E6;
+		btn.hoverStyle.bgColor = 0xFF6A2230;
+		btn.hoverStyle.textColor = 0xFFFFFFFF;
+		btn.clickStyle.bgColor = 0xFF4A1721;
+		btn.clickStyle.textColor = 0xFFE6E6E6;
+		btn.normalBorderColor = 0xFF8B160E;
+		btn.hoverBorderColor = 0xFF8B160E;
 		btn.screenCenter(X);
 		btn.x -= 100;
 		btn.cameras = cameras;
@@ -75,7 +82,7 @@ class Prompt extends BasePrompt
 
 class BasePrompt extends MusicBeatSubstate
 {
-	public static inline var HEADER_HEIGHT:Int = 30;
+	public static inline var HEADER_HEIGHT:Int = 32;
 
 	var _sizeX:Float = 0;
 	var _sizeY:Float = 0;
@@ -84,6 +91,8 @@ class BasePrompt extends MusicBeatSubstate
 
 	var panelX:Float = 0;
 	var panelY:Float = 0;
+
+	public var footerHeight:Int = 0;
 
 	public var onCreate:BasePrompt->Void;
 	public var onUpdate:BasePrompt->Float->Void;
@@ -101,9 +110,11 @@ class BasePrompt extends MusicBeatSubstate
 		super();
 	}
 
-	public var shadow:UIRect;
+	public var dim:FlxSprite;
 	public var panel:UIRect;
 	public var panelBorder:UIRect;
+	public var header:UIRect;
+	public var footer:UIRect;
 	public var headerLine:FlxSprite;
 	public var titleText:FlxText;
 	public var bodyText:FlxText;
@@ -136,39 +147,55 @@ class BasePrompt extends MusicBeatSubstate
 		panelX = Math.round((FlxG.width - w) * 0.5);
 		panelY = Math.round((FlxG.height - h) * 0.5);
 
-		shadow = new UIRect(w, h, 10);
-		shadow.color = 0xFF000000;
-		shadow.alpha = 0.4;
-		shadow.setPosition(panelX, panelY + 5);
-		shadow.cameras = cameras;
-		add(shadow);
+		dim = new FlxSprite().makeGraphic(1, 1, 0xFF181A1B);
+		dim.scale.set(FlxG.width, FlxG.height);
+		dim.updateHitbox();
+		dim.alpha = 0;
+		dim.cameras = cameras;
+		add(dim);
+		FlxTween.tween(dim, {alpha: 0.5}, 0.1, {ease: FlxEase.cubeOut});
 
-		panel = new UIRect(w, h, 9);
+		panel = new UIRect(w, h);
 		panel.color = UIDraw.panel;
 		panel.setPosition(panelX, panelY);
 		panel.cameras = cameras;
 		add(panel);
 
-		panelBorder = new UIRect(w, h, 9, 1);
-		panelBorder.color = UIDraw.border2;
+		header = new UIRect(w - 2, HEADER_HEIGHT - 1);
+		header.color = UIDraw.panelSolid;
+		header.setPosition(panelX + 1, panelY + 1);
+		header.cameras = cameras;
+		add(header);
+
+		if(footerHeight > 0)
+		{
+			footer = new UIRect(w - 2, footerHeight);
+			footer.color = UIDraw.panelSolid;
+			footer.setPosition(panelX + 1, panelY + h - 1 - footerHeight);
+			footer.cameras = cameras;
+			add(footer);
+		}
+
+		panelBorder = new UIRect(w, h, 1);
+		panelBorder.color = UIDraw.border;
 		panelBorder.setPosition(panelX, panelY);
 		panelBorder.cameras = cameras;
 		add(panelBorder);
 
-		headerLine = new FlxSprite(panelX + 1, panelY + HEADER_HEIGHT).makeGraphic(1, 1, UIDraw.border);
+		headerLine = new FlxSprite(panelX + 1, panelY + HEADER_HEIGHT - 1).makeGraphic(1, 1, UIDraw.border);
 		headerLine.scale.set(w - 2, 1);
 		headerLine.updateHitbox();
 		headerLine.cameras = cameras;
 		add(headerLine);
 
-		titleText = new FlxText(panelX + 14, 0, w - 28, _headerTitle, 8);
-		titleText.color = UIDraw.text;
+		titleText = new FlxText(panelX + 12, 0, w - 24, _headerTitle, 8);
+		titleText.color = UIDraw.text2;
 		titleText.y = panelY + (HEADER_HEIGHT - titleText.height) * 0.5 + 1;
 		titleText.cameras = cameras;
 		add(titleText);
 
 		bodyText = new FlxText(panelX + 16, panelY + HEADER_HEIGHT + 14, w - 32, _title, 12);
-		bodyText.color = UIDraw.text2;
+		bodyText.color = UIDraw.text;
 		bodyText.alignment = CENTER;
 		bodyText.cameras = cameras;
 		add(bodyText);

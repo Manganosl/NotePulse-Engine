@@ -73,7 +73,7 @@ class ChartWaveform extends FlxSprite {
 		var firstChunk:Int = Std.int(Math.max(0, Math.floor(viewTop / chunkHeight)));
 		var lastChunk:Int = Std.int(Math.floor(Math.min(viewBottom, maxY) / chunkHeight));
 
-		var c:Int = Lambda.count(chunks);
+		var c:Int = Lambda.count(chunks); // λλλλλλλλλλλλλλλλλλλλλλλλλλλλλλ
 		while(c > maxChunks){
 			var oldest:Int = -1;
 			var oldestUse:Int = tick + 1;

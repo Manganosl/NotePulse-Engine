@@ -31,12 +31,12 @@ class UIDropDownMenu extends UIInputText
 		button = UIDraw.glyph(new FlxSprite(behindText.width + 1, 0), 'chevron', 20);
 		add(button);
 
-		listBg = new UIRect(1, 1, UIDraw.radius - 1);
+		listBg = new UIRect(1, 1);
 		listBg.color = UIDraw.panel;
 		listBg.visible = false;
 		insert(1, listBg);
 
-		scrollbar = new UIRect(4, 16, 2);
+		scrollbar = new UIRect(4, 16);
 		scrollbar.color = UIDraw.border2;
 
 		onSelect = callback;
@@ -457,20 +457,20 @@ class UIDropDownMenu extends UIInputText
 class UIDropDownItem extends FlxSpriteGroup
 {
 	public var hoverStyle:UIStyleData = {
-		bgColor: 0xFF3A3F4F,
-		textColor: 0xFFFFFFFF,
+		bgColor: 0xFF323E52,
+		textColor: 0xFFBBBBBB,
 		bgAlpha: 1
 	};
 	public var normalStyle:UIStyleData = {
-		bgColor: 0xFF3A3F4F,
-		textColor: 0xFFB8BCCB,
+		bgColor: 0xFF323E52,
+		textColor: 0xFFAAAAAA,
 		bgAlpha: 0
 	};
 
 	public var selectedStyle:UIStyleData = {
-		bgColor: 0xFF6D28D9,
-		textColor: 0xFFE9D5FF,
-		bgAlpha: 0.45
+		bgColor: 0xFF415982,
+		textColor: 0xFFD4D4D4,
+		bgAlpha: 1
 	};
 	public var textPadding:Float = 4;
 	public var isSelected:Bool = false;
@@ -484,11 +484,11 @@ class UIDropDownItem extends FlxSpriteGroup
 	{
 		super(x, y);
 
-		bg = new UIRect(Std.int(width), 20, UIDraw.radius - 2);
+		bg = new UIRect(Std.int(width), 20);
 		add(bg);
 
 		text = new FlxText(0, 0, width - textPadding, 8);
-		text.color = 0xFFF1F1F5;
+		text.color = UIDraw.text2;
 		add(text);
 	}
 

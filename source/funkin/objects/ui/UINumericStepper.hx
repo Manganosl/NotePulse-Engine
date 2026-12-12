@@ -12,8 +12,6 @@ class UINumericStepper extends UIInputText
 	public var buttonPlus:FlxSprite;
 	public var buttonMinus:FlxSprite;
 
-	public var buttonHoverColor:FlxColor = 0xFFA855F7;
-
 	public var holdDelay:Float = 0.45;
 	public var holdInterval:Float = 0.06;
 	public var shiftMultiplier:Float = 10;
@@ -36,11 +34,16 @@ class UINumericStepper extends UIInputText
 		this.step = step;
 		_updateFilter();
 
-		buttonPlus = UIDraw.glyph(new FlxSprite(fieldWidth), 'plus', 16);
-		add(buttonPlus);
+		alignCenter = true;
+		behindText.x += 16;
+		textObj.x += 16;
 
-		buttonMinus = UIDraw.glyph(new FlxSprite(fieldWidth + buttonPlus.width), 'minus', 16);
+		var buttonHeight:Int = Std.int(bg.height - 2);
+		buttonMinus = UIDraw.glyph(new FlxSprite(1, 1), 'left', 16, buttonHeight);
 		add(buttonMinus);
+
+		buttonPlus = UIDraw.glyph(new FlxSprite(bg.width - 17, 1), 'right', 16, buttonHeight);
+		add(buttonPlus);
 
 		unfocus = function()
 		{
@@ -69,11 +72,6 @@ class UINumericStepper extends UIInputText
 			isPointer = false;
 			Mouse.cursor = MouseCursor.DEFAULT;
 		}
-
-		if (buttonPlus != null && buttonPlus.exists)
-			buttonPlus.color = overPlus ? buttonHoverColor : FlxColor.WHITE;
-		if (buttonMinus != null && buttonMinus.exists)
-			buttonMinus.color = overMinus ? buttonHoverColor : FlxColor.WHITE;
 
 		if (FlxG.mouse.justPressed && (overPlus || overMinus))
 		{
@@ -254,6 +252,6 @@ class UINumericStepper extends UIInputText
 	override function setGraphicSize(width:Float = 0, height:Float = 0)
 	{
 		super.setGraphicSize(width, height);
-		behindText.setGraphicSize(width - 32, height - 2);
+		behindText.setGraphicSize(width - 34, height - 2);
 	}
 }

@@ -1881,9 +1881,6 @@ class PlayState extends MusicBeatState
 
 					subText.screenCenter(X);
 					subTextBorder.screenCenter(X);
-
-					subText.x += subText.width/2;
-					subTextBorder.x += subTextBorder.width/2;
 				}
 
 			case "HScript Call":
@@ -1897,7 +1894,7 @@ class PlayState extends MusicBeatState
 					for (hscript in hscriptArray) {
 						hscript.call(funcName, args);
 
-						if (hscript.variables.exists(funcName)) {
+						if(hscript.variables.exists(funcName)){
 							var func = hscript.variables.get(funcName);
 							if (func != null && Reflect.isFunction(func))
 								Reflect.callMethod(null, func, args);
@@ -4411,6 +4408,27 @@ class PlayState extends MusicBeatState
 		{
 			return e;
 		}
+	}
+
+	public static function loadSong(songName:String, difficulty:String = 'Normal'):Bool {
+		final song:String = Paths.formatToSongPath(songName);
+		final diff:String = difficulty.charAt(0).toUpperCase() + difficulty.substr(1).toLowerCase();
+
+		Difficulty.resetList();
+		if(!Difficulty.list.contains(diff)) Difficulty.list.push(diff);
+		storyDifficulty = Difficulty.list.indexOf(diff);
+
+		try {
+			PlayState.SONG = Song.loadFromJson(song + Difficulty.getFilePath(), song);
+		} catch(e:haxe.Exception){
+			trace(e.message);
+			return false;
+		}
+
+		isStoryMode = false;
+		MusicBeatState.switchState(new LoadingState(new PlayState(), true));
+		LoadingState.prepareToSong();
+		return true;
 	}
 
 	//// Add ////

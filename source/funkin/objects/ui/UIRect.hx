@@ -2,19 +2,17 @@ package funkin.objects.ui;
 
 class UIRect extends FlxSprite
 {
-	public var radius(default, set):Int;
 	public var ring(default, set):Int;
-	public var inset(default, set):Int;
+	public var shade(default, set):Int;
 
 	var _w:Int = 0;
 	var _h:Int = 0;
 
-	public function new(w:Int = 1, h:Int = 1, radius:Int = 6, ring:Int = 0, inset:Int = 0)
+	public function new(w:Int = 1, h:Int = 1, ring:Int = 0, shade:Int = 0)
 	{
 		super();
-		@:bypassAccessor this.radius = radius;
 		@:bypassAccessor this.ring = ring;
-		@:bypassAccessor this.inset = inset;
+		@:bypassAccessor this.shade = shade;
 		active = false;
 		moves = false;
 		resizeRect(w, h);
@@ -33,7 +31,7 @@ class UIRect extends FlxSprite
 
 		_w = w;
 		_h = h;
-		loadGraphic(UIDraw.rect(w, h, radius, ring, inset));
+		loadGraphic(UIDraw.rect(w, h, ring, shade));
 		updateHitbox();
 	}
 
@@ -44,13 +42,6 @@ class UIRect extends FlxSprite
 		resizeRect(newW, newH);
 	}
 
-	function set_radius(v:Int):Int
-	{
-		radius = v;
-		resizeRect(_w, _h, true);
-		return v;
-	}
-
 	function set_ring(v:Int):Int
 	{
 		ring = v;
@@ -58,9 +49,11 @@ class UIRect extends FlxSprite
 		return v;
 	}
 
-	function set_inset(v:Int):Int
+	function set_shade(v:Int):Int
 	{
-		inset = v;
+		if (shade == v)
+			return v;
+		shade = v;
 		resizeRect(_w, _h, true);
 		return v;
 	}

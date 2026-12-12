@@ -18,13 +18,14 @@ class UICheckBox extends FlxSpriteGroup
 	{
 		super(x, y);
 
-		box = new UIRect(16, 16, 5);
+		box = new UIRect(16, 16, 0, UIDraw.SHADE_INSET);
 		add(box);
 
-		boxBorder = new UIRect(16, 16, 5, 1);
+		boxBorder = new UIRect(16, 16, 1);
 		add(boxBorder);
 
 		tick = UIDraw.glyph(new FlxSprite(), 'check', 16);
+		tick.color = UIDraw.text;
 		add(tick);
 
 		boxGraphic();
@@ -40,8 +41,8 @@ class UICheckBox extends FlxSpriteGroup
 	public function boxGraphic()
 	{
 		var hover:Bool = isPointer;
-		box.color = checked ? UIDraw.accentDark : (hover ? UIDraw.panel3 : UIDraw.inputBg);
-		boxBorder.color = checked ? UIDraw.accent : (hover ? UIDraw.accent : UIDraw.border2);
+		box.color = UIDraw.inputBg;
+		boxBorder.color = hover ? UIDraw.accent : UIDraw.border;
 		tick.visible = checked;
 		if (text != null)
 			text.color = hover ? UIDraw.text : UIDraw.text2;
