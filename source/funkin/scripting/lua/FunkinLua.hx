@@ -48,6 +48,7 @@ class FunkinLua {
 
 	public var callbacks:Map<String, Dynamic> = new Map<String, Dynamic>();
 	public static var customFunctions:Map<String, Dynamic> = new Map<String, Dynamic>();
+	public static var skipOnCreate:Bool = false;
 
 	public function new(scriptName:String, isString:Bool = false) {
 		lua = LuaL.newstate();
@@ -79,7 +80,7 @@ class FunkinLua {
 		set('scrollSpeed', PlayState.SONG.speed);
 		set('crochet', Conductor.crochet);
 		set('stepCrochet', Conductor.stepCrochet);
-		set('songLength', FlxG.sound.music.length);
+		set('songLength', FlxG.sound.music != null ? FlxG.sound.music.length : 0);
 		set('songName', PlayState.SONG.song);
 		set('songPath', Paths.formatToSongPath(PlayState.SONG.song));
 		set('startedCountdown', false);
@@ -1647,7 +1648,7 @@ class FunkinLua {
 		var pos:PosInfos = {fileName: scriptName, lineNumber: -1, className: null, methodName: null};
 		Log.info('Lua script loaded succesfully', pos);
 
-		call('onCreate', []);
+		if(!skipOnCreate) call('onCreate', []);
 	}
 
 	//main

@@ -180,6 +180,8 @@ class FunkinScript implements HscriptInterface {
 	 */
 	public static var staticVariables:Map<String, Dynamic> = [];
 
+	public static var skipOnCreate:Bool = false;
+
     public var parser:Parser;
     public var interp:Interp;
     public var expr:Expr;
@@ -291,7 +293,7 @@ class FunkinScript implements HscriptInterface {
 
 			expr = stripScriptMetadata(expr);
 			interp.execute(expr);
-			call("onCreate", []);
+			if(!skipOnCreate) call("onCreate", []);
 		} catch(e) {
 			handleLoadError(e);
 		}

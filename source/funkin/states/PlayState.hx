@@ -1935,11 +1935,11 @@ class PlayState extends MusicBeatState
 
 			case 'Camera Zoom':
 				FlxTween.cancelTweensOf(FlxG.camera, ['zoom']);
-				var targetZoom:Float = params[0];
+				var targetZoom:Float = params[4] ? (camGame.zoom * params[0]) : params[0];
 				var duration:Float = params[1];
 				if(duration >= 0)
 				{
-					if(duration > 0) FlxTween.tween(camGame, {zoom: targetZoom}, duration, {ease: LuaUtils.getTweenEaseByString(params[2])});
+					if(duration > 0) FlxTween.tween(camGame, {zoom: targetZoom}, (duration / (Conductor.stepCrochet / 1000)), {ease: LuaUtils.getTweenEaseByString('${params[2]}${params[3]}')});
 					else camGame.zoom = targetZoom;
 				}
 				defaultCamZoom = targetZoom;

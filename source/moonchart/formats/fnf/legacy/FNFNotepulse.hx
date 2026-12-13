@@ -167,6 +167,19 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 			};
 		}
 
+		if(eventSources.contains(Format.FNF_CODENAME) && name == "Camera Zoom"){
+			return {
+				name: "Camera Zoom",
+				values: [
+					parseNumber(values[1], 1),
+					parseNumber(values[3], -1),
+					Std.string(values[4] ?? "linear"), // Discovering ?? is the best thing I've ever done
+					Std.string(values[5] ?? "in"),
+					asBool(values[7])
+				]
+			};
+		}
+
 		if(eventSources.contains(Format.FNF_CODENAME) && name == "Play Animation"){
 			var adapted:Array<Dynamic> = [values[1] ?? "", values[0] ?? 0];
 			for (i in 2...values.length)

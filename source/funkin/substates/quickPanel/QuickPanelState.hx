@@ -162,6 +162,16 @@ class QuickPanelState extends MusicBeatSubstate
       disabled: false
     },
     {
+      text: 'Camera Editor',
+      callback: () ->
+      {
+        //FlxG.switchState(new ModSelectorState(funkin.states.editors.CameraEditorState, []));  Most probable package
+      },
+      icon: 'cameraedit',
+      description: "I'll do this sometime... Probably...",
+      disabled: true
+    },
+    {
       text: 'Modchart Editor',
       callback: () ->
       {
