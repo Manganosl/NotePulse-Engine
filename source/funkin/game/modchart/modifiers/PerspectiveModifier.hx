@@ -79,10 +79,10 @@ class PerspectiveModifier extends NoteModifier {
     var z = (_a * shit + _b);
 
     var alpha = (z <= cullZ) ? 0.0 : pos.alpha;
-    var res = new DrawInstruction(x / z + hx, y / z + hy, z + 0.0, alpha, pos.glow);
+    var res = new DrawInstruction(x / z + hx, y / z + hy, z + 0.0, alpha, pos.glowR, pos.glowG, pos.glowB);
     res.copyDrawFrom(pos);
     res.alpha = alpha;
     res.multiplyScale(1 / z, 1 / z);
     return res;
   }
-}
+}

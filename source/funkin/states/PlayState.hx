@@ -7,6 +7,7 @@ import funkin.data.WeekData;
 import funkin.data.Song;
 import funkin.backend.ChartEventParams;
 import funkin.backend.ChartEventParams.ChartEventParam;
+import funkin.game.shaders.CustomShader;
 import funkin.data.Section;
 import funkin.game.Rating;
 import lime.app.Application;
@@ -103,6 +104,8 @@ class PlayState extends MusicBeatState
 	public var gfMap:Map<String, Character> = new Map<String, Character>();
 	public var extraCharacterMaps:Array<Map<String, Character>> = [];
 	public var variables:Map<String, Dynamic> = new Map<String, Dynamic>();
+
+	public var songShaders:Map<String, CustomShader> = new Map<String, CustomShader>();  // This will be a good idea, just wait
 
 	#if LUA_ALLOWED
 	public var modchartTweens:Map<String, FlxTween> = new Map<String, FlxTween>();
@@ -503,6 +506,17 @@ class PlayState extends MusicBeatState
 
 		FlxG.cameras.add(camHUD, false);
 		FlxG.cameras.add(camOther, false);
+
+		var shaderList:Array<Dynamic> = Reflect.field(SONG, 'shaders');
+		if(shaderList != null){
+			for(entry in shaderList){
+				var shader:CustomShader = new CustomShader(entry.name);
+				songShaders.set(entry.name, shader);
+				var cams:Array<String> = entry.cameras;
+				if(cams.contains('game')) shader.addToCamera(camGame);
+				if(cams.contains('hud')) shader.addToCamera(camHUD);
+			}
+		}
 		
 		grpNoteSplashes = new FlxTypedGroup<NoteSplash>();
 		grpSustainSplashes = new FlxTypedGroup<SustainSplash>();
@@ -1078,7 +1092,9 @@ class PlayState extends MusicBeatState
 				strum.angle3D.y = pos.angleY;
 				strum.angle3D.z = pos.angleZ;
 				strum.rgbShader.alphaMult = pos.alpha;
-				strum.rgbShader.flash = pos.glow;
+				strum.rgbShader.flashR = pos.glowR;
+				strum.rgbShader.flashG = pos.glowG;
+				strum.rgbShader.flashB = pos.glowB;
 			});
 
 			var camBaseL:Float = camHUD.scroll.x;
@@ -1933,13 +1949,48 @@ class PlayState extends MusicBeatState
 					boyfriend.heyTimer = duration;
 				}
 
+			case 'Set Shader Value':
+				var shader:CustomShader = songShaders.get(params[0]);
+				if(shader != null){
+					var uniform:String = params[1];
+					var text:String = Std.string(params[2]).trim();
+					if(text.toLowerCase() == 'true' || text.toLowerCase() == 'false'){
+						shader.setUniform(uniform, text.toLowerCase() == 'true');
+					} else {
+						var target:Array<Float> = [];
+						for (part in text.split(','))
+							target.push(Std.parseFloat(part.trim()));
+						var parameter:Dynamic = Reflect.field(shader.data, uniform);
+						if(parameter == null) return;
+						var from:Array<Float> = [];
+						var stored:Array<Dynamic> = parameter.value;
+						for (i in 0...target.length)
+							from.push(stored != null && i < stored.length ? Std.parseFloat(Std.string(stored[i])) : 0);
+						var duration:Float = params[3] * (Conductor.stepCrochet / 1000);
+						var easeName:String = params[4] == 'linear' ? 'linear' : params[4] + params[5];
+						if(duration > 0){
+							FlxTween.num(0, 1, duration, {ease: LuaUtils.getTweenEaseByString(easeName)}, function(progress:Float){
+								var values:Array<Float> = [];
+								for (i in 0...target.length){
+									var start:Float = i < from.length ? from[i] : 0;
+									values.push(start + (target[i] - start) * progress);
+								}
+								shader.setUniform(uniform, values.length == 1 ? values[0] : values);
+							});
+						}
+						else {
+							shader.setUniform(uniform, target.length == 1 ? target[0] : target);
+						}
+					}
+				}
+
 			case 'Camera Zoom':
 				FlxTween.cancelTweensOf(FlxG.camera, ['zoom']);
 				var targetZoom:Float = params[4] ? (camGame.zoom * params[0]) : params[0];
 				var duration:Float = params[1];
-				if(duration >= 0)
-				{
-					if(duration > 0) FlxTween.tween(camGame, {zoom: targetZoom}, (duration / (Conductor.stepCrochet / 1000)), {ease: LuaUtils.getTweenEaseByString('${params[2]}${params[3]}')});
+				var easeName:String = params[2] == 'linear' ? 'linear' : params[2] + params[3];
+				if(duration >= 0){
+					if(duration > 0) FlxTween.tween(camGame, {zoom: targetZoom}, duration * (Conductor.stepCrochet / 1000), {ease: LuaUtils.getTweenEaseByString(easeName)});
 					else camGame.zoom = targetZoom;
 				}
 				defaultCamZoom = targetZoom;
@@ -2930,8 +2981,7 @@ class PlayState extends MusicBeatState
 			daNote.angle3D.y = pos.angleY;
 			daNote.angle3D.z = pos.angleZ;
 		}
-    	daNote.setColorTransform(1 - pos.glow, 1 - pos.glow, 1 - pos.glow, (pos.alpha * (daNote.copyAlpha ? daNote.strum.alpha : 1)), 255 * pos.glow, 255 * pos.glow, 255 * pos.glow, 0);
-
+		daNote.setColorTransform(1 - pos.glowR, 1 - pos.glowG, 1 - pos.glowB, (pos.alpha * (daNote.copyAlpha ? daNote.strum.alpha : 1)), 255 * pos.glowR, 255 * pos.glowG, 255 * pos.glowB, 0);
 		if(daNote.isSustainNote){
 			var holdCrochet:Float = Math.max(((initialCrochet + 8) / 4), 10);
 			var futureSongPos = Conductor.songPosition + holdCrochet;

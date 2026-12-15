@@ -13,6 +13,9 @@ class RGBPalette
 	
 	public var alphaMult(default, set):Float;
 	public var flash(default, set):Float;
+	public var flashR(default, set):Float;
+	public var flashG(default, set):Float;
+	public var flashB(default, set):Float;
 	
 	public var enabled(default, set):Bool;
 	
@@ -30,7 +33,7 @@ class RGBPalette
 			}
 			shader.mult.value[0] = tempShader.shader.mult.value[0];
 			shader.u_alpha.value[0] = tempShader.shader.u_alpha.value[0];
-			shader.u_flash.value[0] = tempShader.shader.u_flash.value[0];
+			shader.u_flash.value = tempShader.shader.u_flash.value.copy();
 			shader.u_enabled.value[0] = tempShader.shader.u_enabled.value[0];
 		}
 		else shader.mult.value[0] = 0.0;
@@ -67,8 +70,31 @@ class RGBPalette
 	private function set_flash(value:Float):Float
 	{
 		flash = value;
-		shader.u_flash.value = [value];
+		flashR = value;
+		flashG = value;
+		flashB = value;
 		return flash;
+	}
+	
+	private function set_flashR(value:Float):Float
+	{
+		flashR = value;
+		shader.u_flash.value = [flashR, flashG, flashB];
+		return flashR;
+	}
+	
+	private function set_flashG(value:Float):Float
+	{
+		flashG = value;
+		shader.u_flash.value = [flashR, flashG, flashB];
+		return flashG;
+	}
+	
+	private function set_flashB(value:Float):Float
+	{
+		flashB = value;
+		shader.u_flash.value = [flashR, flashG, flashB];
+		return flashB;
 	}
 	
 	private function set_alphaMult(value:Float):Float
@@ -103,6 +129,9 @@ class RGBPalette
 		b = 0xFF0000FF;
 		// setColors([0xFFFF0000, 0xFF00FF00, 0xFF0000FF]);
 		mult = 1.0;
+		flashR = 0.0;
+		flashG = 0.0;
+		flashB = 0.0;
 		flash = 0.0;
 		alphaMult = 1.0;
 		enabled = true;
@@ -122,6 +151,9 @@ class RGBShaderReference
 	public var mult(default, set):Float;
 	public var alphaMult(default, set):Float;
 	public var flash(default, set):Float;
+	public var flashR(default, set):Float;
+	public var flashG(default, set):Float;
+	public var flashB(default, set):Float;
 	
 	public var enabled(default, set):Bool = true;
 	
@@ -148,6 +180,9 @@ class RGBShaderReference
 			mult = parent.mult;
 			alphaMult = parent.alphaMult;
 			flash = parent.flash;
+			flashR = parent.flashR;
+			flashG = parent.flashG;
+			flashB = parent.flashB;
 			enabled = parent.enabled;
 		}
 	}
@@ -184,8 +219,28 @@ class RGBShaderReference
 	
 	function set_flash(value:Float):Float
 	{
-		if (allowNew && value != _original.flash) cloneOriginal();
-		return (flash = parent.flash = value);
+		flashR = value;
+		flashG = value;
+		flashB = value;
+		return (flash = value);
+	}
+	
+	function set_flashR(value:Float):Float
+	{
+		if (allowNew && value != _original.flashR) cloneOriginal();
+		return (flashR = parent.flashR = value);
+	}
+	
+	function set_flashG(value:Float):Float
+	{
+		if (allowNew && value != _original.flashG) cloneOriginal();
+		return (flashG = parent.flashG = value);
+	}
+	
+	function set_flashB(value:Float):Float
+	{
+		if (allowNew && value != _original.flashB) cloneOriginal();
+		return (flashB = parent.flashB = value);
 	}
 	
 	private function set_enabled(value:Bool)
@@ -222,7 +277,9 @@ class RGBShaderReference
 			parent.mult = _original.mult;
 			
 			parent.alphaMult = _original.alphaMult;
-			parent.flash = _original.flash;
+			parent.flashR = _original.flashR;
+			parent.flashG = _original.flashG;
+			parent.flashB = _original.flashB;
 			parent.enabled = _original.enabled;
 			
 			_owner.shader = parent.shader;
@@ -241,7 +298,7 @@ class RGBPaletteShader extends FlxShader
 		uniform float mult;
 
 		uniform float u_alpha;
-		uniform float u_flash;
+		uniform vec3 u_flash;
 
 		uniform bool u_enabled;
 
@@ -275,9 +332,10 @@ class RGBPaletteShader extends FlxShader
 			vec4 texOutput = flixel_texture2DCustom(bitmap, openfl_TextureCoordv);
 
 			
-			if (u_flash != 0.0)
+			if (u_flash != vec3(0.0))
 			{
-				texOutput = mix(texOutput,vec4(1.0,1.0,1.0,1.0),u_flash) * texOutput.a;
+				float flashAlpha = max(u_flash.r, max(u_flash.g, u_flash.b));
+				texOutput = vec4(mix(texOutput.rgb, vec3(1.0), u_flash), mix(texOutput.a, 1.0, flashAlpha)) * texOutput.a;
 			}
 
 			texOutput *= u_alpha;

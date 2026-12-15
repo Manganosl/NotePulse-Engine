@@ -17,17 +17,17 @@ class DrawInstruction implements IFlxPooled
 	
 	public static function get(x:Float = 0, y:Float = 0, z:Float = 0):DrawInstruction
 	{
-		return _pool.get().setTo(x, y, z, 1, 0).resetDraw();
+		return _pool.get().setTo(x, y, z, 1, 0, 0, 0).resetDraw();
 	}
 	
 	public static inline function recycle(x:Float = 0, y:Float = 0, z:Float = 0):DrawInstruction
 	{
-		return _pool.get().setTo(x, y, z, 1, 0).resetDraw();
+		return _pool.get().setTo(x, y, z, 1, 0, 0, 0).resetDraw();
 	}
 	
 	public inline function put():Void
 	{
-		setTo(0, 0, 0, 1, 0);
+		setTo(0, 0, 0, 1, 0, 0, 0);
 		resetDraw();
 		_pool.put(this);
 	}
@@ -86,10 +86,11 @@ class DrawInstruction implements IFlxPooled
 	**/
 	public var alpha:Float;
 
-	/**
-	 * Glow value
-	**/
-	public var glow:Float;
+	public var glowR:Float;
+
+	public var glowG:Float;
+
+	public var glowB:Float;
 
 	public var scaleX:Float;
 
@@ -111,16 +112,16 @@ class DrawInstruction implements IFlxPooled
 		@param	y	(Optional) An initial y value (default is 0)
 		@param	z	(Optional) An initial z value (default is 0)
 	**/
-	public function new(x:Float = 0.0, y:Float = 0.0, z:Float = 0.0, ?alpha:Float = 1.0, ?glow:Float = 0.0)
+	public function new(x:Float = 0.0, y:Float = 0.0, z:Float = 0.0, ?alpha:Float = 1.0, ?glowR:Float = 0.0, ?glowG:Float = 0.0, ?glowB:Float = 0.0)
 	{
 		resetDraw();
-		setTo(x, y, z, alpha, glow);
+		setTo(x, y, z, alpha, glowR, glowG, glowB);
 	}
 
 	public inline function resetDraw():DrawInstruction
 	{
 		alpha = 1;
-		glow = 0;
+		glowR = glowG = glowB = 0;
 		scaleX = scaleY = 1;
 		skewX = skewY = 0;
 		angleX = angleY = angleZ = 0;
@@ -130,7 +131,9 @@ class DrawInstruction implements IFlxPooled
 	public inline function copyDrawFrom(o:DrawInstruction):DrawInstruction
 	{
 		alpha = o.alpha;
-		glow = o.glow;
+		glowR = o.glowR;
+		glowG = o.glowG;
+		glowB = o.glowB;
 		scaleX = o.scaleX;
 		scaleY = o.scaleY;
 		skewX = o.skewX;
@@ -217,7 +220,9 @@ class DrawInstruction implements IFlxPooled
 		inline function l(a:Float, b:Float):Float return lerpAlpha * b + a * (1 - lerpAlpha);
 		var r = DrawInstruction.get(l(x, goal.x), l(y, goal.y), l(z, goal.z));
 		r.alpha = l(alpha, goal.alpha);
-		r.glow = l(glow, goal.glow);
+		r.glowR = l(glowR, goal.glowR);
+		r.glowG = l(glowG, goal.glowG);
+		r.glowB = l(glowB, goal.glowB);
 		r.scaleX = l(scaleX, goal.scaleX);
 		r.scaleY = l(scaleY, goal.scaleY);
 		r.skewX = l(skewX, goal.skewX);
@@ -447,13 +452,15 @@ class DrawInstruction implements IFlxPooled
 
 		@return returns `this` vector3
 	**/
-	public inline function setTo(xa:Float, ya:Float, za:Float, ?alphaa:Null<Float>, ?glowa:Null<Float>):DrawInstruction
+	public inline function setTo(xa:Float, ya:Float, za:Float, ?alphaa:Null<Float>, ?glowRa:Null<Float>, ?glowGa:Null<Float>, ?glowBa:Null<Float>):DrawInstruction
 	{
 		x = xa;
 		y = ya;
 		z = za;
 		if (alphaa != null) alpha = alphaa;
-		if (glowa != null) glow = glowa;
+		if (glowRa != null) glowR = glowRa;
+		if (glowGa != null) glowG = glowGa;
+		if (glowBa != null) glowB = glowBa;
 		
 		return this;
 	}
@@ -532,7 +539,7 @@ class DrawInstruction implements IFlxPooled
 	
 	@:dox(hide) public inline function toString():String
 	{
-		return 'DrawInstruction(x: $x, y: $y, z: $z, alpha: $alpha, glow: $glow, scale: ($scaleX, $scaleY), skew: ($skewX, $skewY), angle: ($angleX, $angleY, $angleZ))';
+		return 'DrawInstruction(x: $x, y: $y, z: $z, alpha: $alpha, glow: ($glowR, $glowG, $glowB), scale: ($scaleX, $scaleY), skew: ($skewX, $skewY), angle: ($angleX, $angleY, $angleZ))';
 	}
 	
 	// Getters & Setters
@@ -562,4 +569,4 @@ class DrawInstruction implements IFlxPooled
 	}
 }
 
-typedef Vector3 = DrawInstruction; // For compatibility with old Scripted Modifiers
+typedef Vector3 = DrawInstruction; // For compatibility with old Scripted Modifiers

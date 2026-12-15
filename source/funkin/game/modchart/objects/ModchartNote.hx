@@ -85,12 +85,14 @@ class ModchartNote extends FunkinSprite {
 		_curveData.samplesY.resize(0);
 
 		var sampleAlphas:Array<Float> = [];
-		var sampleGlows:Array<Float> = [];
+		var sampleGlowsR:Array<Float> = [];
+		var sampleGlowsG:Array<Float> = [];
+		var sampleGlowsB:Array<Float> = [];
 		var sampleVDiffs:Array<Float> = [];
 
 		final segs:Int = n.playField.sustainSegments;
 
-		var ptX:Float = 0, ptY:Float = 0, ptA:Float = 1, ptG:Float = 0;
+		var ptX:Float = 0, ptY:Float = 0, ptA:Float = 1, ptGR:Float = 0, ptGG:Float = 0, ptGB:Float = 0;
 		inline function evalPoint(sampleStrumTime:Float, vDiff:Float):Void {
 			final diff:Float = sampleStrumTime - Conductor.songPosition;
 			final sampBeat:Float = Conductor.getStep(sampleStrumTime) / 4;
@@ -110,7 +112,9 @@ class ModchartNote extends FunkinSprite {
 			ptX = sx;
 			ptY = sy;
 			ptA = samplePos.alpha;
-			ptG = samplePos.glow;
+			ptGR = samplePos.glowR;
+			ptGG = samplePos.glowG;
+			ptGB = samplePos.glowB;
 		}
 
 		final totalLen:Float = frameHeight * Math.abs(scale.y);
@@ -131,11 +135,13 @@ class ModchartNote extends FunkinSprite {
 			final dX:Array<Float> = [];
 			final dY:Array<Float> = [];
 			final dA:Array<Float> = [];
-			final dG:Array<Float> = [];
+			final dGR:Array<Float> = [];
+			final dGG:Array<Float> = [];
+			final dGB:Array<Float> = [];
 			final dL:Array<Float> = [0];
 
 			evalPoint(n.strumTime, baseVDiff);
-			dX.push(ptX); dY.push(ptY); dA.push(ptA); dG.push(ptG);
+			dX.push(ptX); dY.push(ptY); dA.push(ptA); dGR.push(ptGR); dGG.push(ptGG); dGB.push(ptGB);
 
 			final ds:Float = totalLen / (segs * 4);
 			final maxSteps:Int = segs * 4 * 8;
@@ -149,7 +155,7 @@ class ModchartNote extends FunkinSprite {
 				final ddx:Float = ptX - dX[last];
 				final ddy:Float = ptY - dY[last];
 				cum += Math.sqrt(ddx * ddx + ddy * ddy);
-				dS.push(sOff); dX.push(ptX); dY.push(ptY); dA.push(ptA); dG.push(ptG); dL.push(cum);
+				dS.push(sOff); dX.push(ptX); dY.push(ptY); dA.push(ptA); dGR.push(ptGR); dGG.push(ptGG); dGB.push(ptGB); dL.push(cum);
 			}
 
 			if(cum < totalLen){
@@ -166,7 +172,9 @@ class ModchartNote extends FunkinSprite {
 				dX.push(dX[n - 1] + dirX * rest);
 				dY.push(dY[n - 1] + dirY * rest);
 				dA.push(dA[n - 1]);
-				dG.push(dG[n - 1]);
+				dGR.push(dGR[n - 1]);
+				dGG.push(dGG[n - 1]);
+				dGB.push(dGB[n - 1]);
 				dL.push(totalLen);
 			}
 
@@ -181,7 +189,9 @@ class ModchartNote extends FunkinSprite {
 				_curveData.samplesX.push(dX[j - 1] + (dX[j] - dX[j - 1]) * f);
 				_curveData.samplesY.push(dY[j - 1] + (dY[j] - dY[j - 1]) * f);
 				sampleAlphas.push(dA[j - 1] + (dA[j] - dA[j - 1]) * f);
-				sampleGlows.push(dG[j - 1] + (dG[j] - dG[j - 1]) * f);
+				sampleGlowsR.push(dGR[j - 1] + (dGR[j] - dGR[j - 1]) * f);
+				sampleGlowsG.push(dGG[j - 1] + (dGG[j] - dGG[j - 1]) * f);
+				sampleGlowsB.push(dGB[j - 1] + (dGB[j] - dGB[j - 1]) * f);
 				sampleVDiffs.push(baseVDiff + dirSign * (dS[j - 1] + (dS[j] - dS[j - 1]) * f));
 			}
 		} else {
@@ -196,7 +206,9 @@ class ModchartNote extends FunkinSprite {
 				_curveData.samplesX.push(ptX);
 				_curveData.samplesY.push(ptY);
 				sampleAlphas.push(ptA);
-				sampleGlows.push(ptG);
+				sampleGlowsR.push(ptGR);
+				sampleGlowsG.push(ptGG);
+				sampleGlowsB.push(ptGB);
 			}
 		}
 		
@@ -301,14 +313,16 @@ class ModchartNote extends FunkinSprite {
 				_curveData.UVT.push(vCur);
 
 				final segAlpha:Float = (sampleAlphas[i - 1] + sampleAlphas[i]) * 0.5;
-				final segGlow:Float = (sampleGlows[i - 1] + sampleGlows[i]) * 0.5;
+				final segGlowR:Float = (sampleGlowsR[i - 1] + sampleGlowsR[i]) * 0.5;
+				final segGlowG:Float = (sampleGlowsG[i - 1] + sampleGlowsG[i]) * 0.5;
+				final segGlowB:Float = (sampleGlowsB[i - 1] + sampleGlowsB[i]) * 0.5;
 
-				_curveData.transform.redMultiplier = 1 - segGlow;
-				_curveData.transform.greenMultiplier = 1 - segGlow;
-				_curveData.transform.blueMultiplier = 1 - segGlow;
-				_curveData.transform.redOffset = 255 * segGlow;
-				_curveData.transform.greenOffset = 255 * segGlow;
-				_curveData.transform.blueOffset = 255 * segGlow;
+				_curveData.transform.redMultiplier = 1 - segGlowR;
+				_curveData.transform.greenMultiplier = 1 - segGlowG;
+				_curveData.transform.blueMultiplier = 1 - segGlowB;
+				_curveData.transform.redOffset = 255 * segGlowR;
+				_curveData.transform.greenOffset = 255 * segGlowG;
+				_curveData.transform.blueOffset = 255 * segGlowB;
 				_curveData.transform.alphaMultiplier = segAlpha * camAlphaMult * (n.copyAlpha ? n.strum.alpha : 1);
 				_curveData.transform.alphaOffset = 0;
 

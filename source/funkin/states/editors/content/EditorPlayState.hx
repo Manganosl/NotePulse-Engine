@@ -311,7 +311,9 @@ class EditorPlayState extends MusicBeatSubstate
 				strum.angle3D.y = pos.angleY;
 				strum.angle3D.z = pos.angleZ;
 				strum.rgbShader.alphaMult = pos.alpha;
-				strum.rgbShader.flash = pos.glow;
+				strum.rgbShader.flashR = pos.glowR;
+				strum.rgbShader.flashG = pos.glowG;
+				strum.rgbShader.flashB = pos.glowB;
 			});
 
 			var camBaseL:Float = camHUD.scroll.x;
@@ -357,7 +359,7 @@ class EditorPlayState extends MusicBeatSubstate
 		}
 
 		if((daNote.playField != null && daNote.playField.sustainSegments == 1) || !daNote.isSustainNote)
-    		daNote.setColorTransform(1 - pos.glow, 1 - pos.glow, 1 - pos.glow, (pos.alpha * (daNote.copyAlpha ? daNote.strum.alpha : 1)), 255 * pos.glow, 255 * pos.glow, 255 * pos.glow, 0);
+    		daNote.setColorTransform(1 - pos.glowR, 1 - pos.glowG, 1 - pos.glowB, (pos.alpha * (daNote.copyAlpha ? daNote.strum.alpha : 1)), 255 * pos.glowR, 255 * pos.glowG, 255 * pos.glowB, 0);
 
 		if(daNote.isSustainNote){
 			var holdCrochet:Float = Math.max(((initialCrochet + 8) / 4), 10);

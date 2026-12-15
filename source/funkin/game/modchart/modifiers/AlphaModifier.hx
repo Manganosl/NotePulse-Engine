@@ -32,6 +32,10 @@ class AlphaModifier extends NoteModifier
 	var cSuddenOffset:Array<Modifier>;
 	var cStealth:Array<Modifier>;
 	var cPathAlpha:Array<Modifier>;
+	var sGlow:Array<Modifier>;
+	var sReceptorGlow:Array<Modifier>;
+	var cGlow:Array<Array<Modifier>>;
+	var cReceptorGlow:Array<Array<Modifier>>;
 
 	override function bind(){
 		sAlpha = submods.get("alpha");
@@ -57,6 +61,16 @@ class AlphaModifier extends NoteModifier
 		cSuddenOffset = bindColumn("suddenOffset");
 		cStealth = bindColumn("stealth");
 		cPathAlpha = bindColumn("pathAlpha");
+		sGlow = [];
+		sReceptorGlow = [];
+		cGlow = [];
+		cReceptorGlow = [];
+		for(channel in ["", "R", "G", "B"]){
+			sGlow.push(submods.get("glow" + channel));
+			sReceptorGlow.push(submods.get("receptorGlow" + channel));
+			cGlow.push(bindColumn("glow" + channel));
+			cReceptorGlow.push(bindColumn("receptorGlow" + channel));
+		}
 	}
 
 	inline function both(s:Modifier, c:Array<Modifier>, column:Int, player:Int):Float
@@ -163,7 +177,10 @@ class AlphaModifier extends NoteModifier
 			else finalAlpha = visibility;
 
 			pos.alpha = finalAlpha * alphaMod;
-			pos.glow = glow;
+			var manual:Float = both(sGlow[0], cGlow[0], data, player);
+			pos.glowR = MathUtil.clamp(glow + manual + both(sGlow[1], cGlow[1], data, player), 0, 1);
+			pos.glowG = MathUtil.clamp(glow + manual + both(sGlow[2], cGlow[2], data, player), 0, 1);
+			pos.glowB = MathUtil.clamp(glow + manual + both(sGlow[3], cGlow[3], data, player), 0, 1);
 		} else {
 			var alphaMod = (1 - subVal(sAlpha, player)) * (1 - colVal(cAlpha, data, player))
 				* (1 - subVal(sReceptorAlpha, player)) * (1 - colVal(cReceptorAlpha, data, player));
@@ -172,6 +189,10 @@ class AlphaModifier extends NoteModifier
 			if (dark != 0 || darkCol != 0)
 				alphaMod = alphaMod * (1 - dark) * (1 - darkCol);
 			pos.alpha = alphaMod;
+			var manual:Float = both(sReceptorGlow[0], cReceptorGlow[0], data, player);
+			pos.glowR = MathUtil.clamp(pos.glowR + manual + both(sReceptorGlow[1], cReceptorGlow[1], data, player), 0, 1);
+			pos.glowG = MathUtil.clamp(pos.glowG + manual + both(sReceptorGlow[2], cReceptorGlow[2], data, player), 0, 1);
+			pos.glowB = MathUtil.clamp(pos.glowB + manual + both(sReceptorGlow[3], cReceptorGlow[3], data, player), 0, 1);
 		}
 		return pos;
 	}
@@ -201,7 +222,15 @@ class AlphaModifier extends NoteModifier
 			"useStealthGlow",
 			"stealthPastReceptors",
 			"dontUseStealthGlow",
-			"pathAlpha"
+			"pathAlpha",
+			"glow",
+			"glowR",
+			"glowG",
+			"glowB",
+			"receptorGlow",
+			"receptorGlowR",
+			"receptorGlowG",
+			"receptorGlowB"
 		];
 		for(i in 0...PlayState.SONG.mania+1){
 			subMods.push('noteAlpha$i');
@@ -214,6 +243,10 @@ class AlphaModifier extends NoteModifier
 			subMods.push('suddenOffset$i');
 			subMods.push('stealth$i');
 			subMods.push('pathAlpha$i');
+			for(channel in ["", "R", "G", "B"]){
+				subMods.push('glow$channel$i');
+				subMods.push('receptorGlow$channel$i');
+			}
 		}
 		return subMods;
 	}

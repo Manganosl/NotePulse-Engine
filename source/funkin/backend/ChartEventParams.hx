@@ -144,6 +144,14 @@ class ChartEventParams {
 			{name: 'Target Strumline', type: TPlayerAll, defaultValue: '-1'},
 			{name: 'Column (-1 = all)', type: TInt(-1, 99, 1), defaultValue: '-1'},
 			{name: 'Non Destructive', type: TBool, defaultValue: 'false'}
+		],
+		'Set Shader Value' => [  // I have something planned for this. TRUST THE PROCESS
+			{name: 'Shader', type: TString, defaultValue: ''},
+			{name: 'Uniform', type: TString, defaultValue: ''},
+			{name: 'Value', type: TString, defaultValue: '0'},
+			{name: 'Duration (steps)', type: TFloat(0, 999, 0.25, 2), defaultValue: '0'},
+			{name: 'Ease', type: TDropDown(easeChoices), defaultValue: 'linear'},
+			{name: 'Ease Type', type: TDropDown(easeTypes), defaultValue: 'in'}
 		]
 	];
 

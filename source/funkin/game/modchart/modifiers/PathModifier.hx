@@ -60,13 +60,15 @@ class PathModifier extends NoteModifier {
     }
   }
 
-  inline function lerpInto(pos:DrawInstruction, gx:Float, gy:Float, gz:Float, ga:Float, gg:Float, t:Float) {
+  inline function lerpInto(pos:DrawInstruction, gx:Float, gy:Float, gz:Float, ga:Float, ggR:Float, ggG:Float, ggB:Float, t:Float) {
     var rx = t * gx + pos.x * (1 - t);
     var ry = t * gy + pos.y * (1 - t);
     var rz = t * gz + pos.z * (1 - t);
     var ra = t * ga + pos.alpha * (1 - t);
-    var rg = t * gg + pos.glow * (1 - t);
-    pos.setTo(rx, ry, rz, ra, rg);
+    var rgR = t * ggR + pos.glowR * (1 - t);
+    var rgG = t * ggG + pos.glowG * (1 - t);
+    var rgB = t * ggB + pos.glowB * (1 - t);
+    pos.setTo(rx, ry, rz, ra, rgR, rgG, rgB);
   }
 
   var sZigzag:Modifier;
@@ -121,7 +123,7 @@ class PathModifier extends NoteModifier {
       if (daPath != null && daPath.length > 0) {
         if (progress <= 0) {
           var g = daPath[0].position;
-          lerpInto(outPos, g.x, g.y, g.z, g.alpha, g.glow, pathVal);
+          lerpInto(outPos, g.x, g.y, g.z, g.alpha, g.glowR, g.glowG, g.glowB, pathVal);
         } else {
           var idx:Int = 0;
           while (idx < daPath.length) {
@@ -137,8 +139,10 @@ class PathModifier extends NoteModifier {
                 var iy = alpha * n.y + c.y * (1 - alpha);
                 var iz = alpha * n.z + c.z * (1 - alpha);
                 var ia = alpha * n.alpha + c.alpha * (1 - alpha);
-                var ig = alpha * n.glow + c.glow * (1 - alpha);
-                lerpInto(outPos, ix, iy, iz, ia, ig, pathVal);
+                var igR = alpha * n.glowR + c.glowR * (1 - alpha);
+                var igG = alpha * n.glowG + c.glowG * (1 - alpha);
+                var igB = alpha * n.glowB + c.glowB * (1 - alpha);
+                lerpInto(outPos, ix, iy, iz, ia, igR, igG, igB, pathVal);
                 break;
               }
             }
@@ -371,4 +375,4 @@ class PathModifier extends NoteModifier {
     }
     return submods;
   }
-}
+}
