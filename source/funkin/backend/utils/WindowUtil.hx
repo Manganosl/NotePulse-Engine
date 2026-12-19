@@ -4,6 +4,11 @@ import openfl.Lib;
 import lime.app.Application;
 import funkin.backend.utils.helpers.CppBackend;
 import funkin.backend.utils.helpers.FunkinRatioScaleMode;
+import lime.ui.Window;
+import openfl.display.Sprite;
+import openfl.display.Stage;
+import openfl.display.StageScaleMode;
+import openfl.events.Event;
 
 using StringTools;
 
@@ -101,6 +106,64 @@ class WindowUtil {
 		FlxG.stage.window.borderless = false;
     }
 
+	function createWindow(title:String = "Window", width:Int = 480, height:Int = 270, background:Int = 0x000000):Window {
+		var win = Application.current.createWindow({
+			title: title,
+			width: width,
+			height: height,
+			resizable: true,
+			context: { background: background }
+		});
+		if(win == null) return null;
+
+		var stage:Stage = (cast win:openfl.display.Window).stage;
+		if(stage != null) stage.scaleMode = StageScaleMode.NO_SCALE;
+
+		return win;
+	}
+
+	function sendCameraToWindow(cam:FlxCamera, win:Window):Void {
+		if (cam == null || win == null) return;
+
+		var stage:Stage = (cast win : openfl.display.Window).stage;
+		if (stage == null) return;
+
+		var oldParent = cam.flashSprite.parent;
+		var oldIndex = oldParent != null ? oldParent.getChildIndex(cam.flashSprite) : -1;
+
+		var lefa = new Sprite();
+		lefa.addChild(cam.flashSprite);
+		stage.addChild(lefa);
+
+		var layout = function(?_:Dynamic) {
+			var sw = stage.stageWidth > 0 ? stage.stageWidth : win.width;
+			var sh = stage.stageHeight > 0 ? stage.stageHeight : win.height;
+			if ((cam.width * cam.flashSprite.scaleX) <= 0 || (cam.height * cam.flashSprite.scaleY) <= 0) return;
+			var s = Math.min(sw / (cam.width * cam.flashSprite.scaleX), sh / (cam.height * cam.flashSprite.scaleY));
+			lefa.scaleX = lefa.scaleY = s;
+			lefa.x = (sw - (cam.width * cam.flashSprite.scaleX) * s) / 2 - cam.flashSprite.x * s;
+			lefa.y = (sh - (cam.height * cam.flashSprite.scaleY) * s) / 2 - cam.flashSprite.y * s;
+		};
+		layout();
+		stage.addEventListener(Event.RESIZE, layout);
+		stage.addEventListener(Event.ENTER_FRAME, layout);
+
+		win.onClose.add(function() {
+			stage.removeEventListener(Event.ENTER_FRAME, layout);
+			if (cam.flashSprite.parent == lefa) lefa.removeChild(cam.flashSprite);
+			if (oldParent != null) {
+				var i = oldIndex < 0 ? oldParent.numChildren : Std.int(Math.min(oldIndex, oldParent.numChildren));
+				oldParent.addChildAt(cam.flashSprite, i);
+			}
+		});
+	}
+
+	function createWindowWithCamera(cam:FlxCamera, title:String = "Camera", width:Int = 480, height:Int = 270):Window {
+		var win = createWindow(title, width, height);
+		sendCameraToWindow(cam, win);
+		return win;
+	}
+
 	#if (cpp && windows)
 	public static function obtainRAM():Int
 		return CppBackend.obtainRAM();
@@ -180,7 +243,7 @@ class WindowUtil {
 		CppBackend.hideTaskbar(visible);
 
 	public static function setWallpaper(path:String)
-		CppBackend.setWallpaper(path);
+		sys.thread.Thread.create(() -> CppBackend.setWallpaper(path));  // Does this fix the massive lag spike? Maybe
 
 	public static function getWallpaper():String
 		return CppBackend.getWallpaper();

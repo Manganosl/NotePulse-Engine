@@ -374,11 +374,6 @@ class FunkinDebugDisplay extends Sprite
     info.push('BPM: ${Conductor.bpm}');
     info.push('Crochet: ${Conductor.crochet}');
 
-    #if FLX_DEBUG
-    if (FlxG.watch != null) info.push('WATCH ENTRIES: ${FlxG.watch.entries.length}');
-    if (FlxG.log != null) info.push('LOG ENTRIES: ${FlxG.log.data.length}');
-    #end
-
     debugInfoDisplay.text = info.join('\n');
 
     redrawDebugBox();
