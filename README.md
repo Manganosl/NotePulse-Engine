@@ -1,4 +1,4 @@
-# Friday Night Funkin' - NotePulse Engine
+# Friday Night Funkin' - Coconut Engine
 
 This engine is a WIP fork of Psych Engine v0.7.3, made with the purpose of giving modders tool that make coding a lot easier, adding equivalents of tools other Friday Night Funkin' engines have.
 
@@ -6,8 +6,8 @@ You can find the differences [here](docs/Diffs.md)
 And some help at modding [here](docs/LUA.md)
 
 ## Where to download?
-You can just download a [release](https://github.com/Manganosl/NotePulse-Engine/releases).
-Or you can simply try an [actions build](https://github.com/Manganosl/NotePulse-Engine/actions) and hope nothing breaks. Of course, these builds can have lots of errors and unfinished things (although even the releases have unfinished things)
+You can just download a [release](https://github.com/Manganosl/Coconut-Engine/releases).
+Or you can simply try an [actions build](https://github.com/Manganosl/Coconut-Engine/actions) and hope nothing breaks. Of course, these builds can have lots of errors and unfinished things (although even the releases have unfinished things)
 
 ## How to compile?
 You'll find everything needed in the [setup](setup) folder. Just make sure to have Haxe installed!

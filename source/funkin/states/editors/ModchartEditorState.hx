@@ -2142,7 +2142,7 @@ class ModchartEditorState extends MusicBeatState
 
 	public function saveChart(auto:Bool = true, dif:String = null)
 	{
-		PlayState.SONG.format = "notepulse";
+		PlayState.SONG.format = "coconut";
 
 		if (PlayState.SONG.events != null && PlayState.SONG.events.length > 1)
 			PlayState.SONG.events.sort(CoolUtil.sortByTime);

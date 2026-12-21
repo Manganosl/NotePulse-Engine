@@ -55,7 +55,7 @@ class MainMenuState extends MusicBeatState
 		DiscordClient.changePresence("In the Menus", null);
 		#end
 
-		Application.current.window.title = (((Mods.currentLoadedMod != null && Mods.currentLoadedMod != "" && Mods.modPack.name != null && Mods.modPack.name != "") ? Mods.modPack.name : "NotePulse Engine")) + " | " + "Main Menu";
+		Application.current.window.title = (((Mods.currentLoadedMod != null && Mods.currentLoadedMod != "" && Mods.modPack.name != null && Mods.modPack.name != "") ? Mods.modPack.name : "Coconut Engine")) + " | " + "Main Menu";
 
 		persistentUpdate = persistentDraw = true;
 
@@ -99,7 +99,7 @@ class MainMenuState extends MusicBeatState
 			rightItem.x -= rightItem.width;
 		}
 	
-		descText = new FlxText(12, 0, 1180, "NotePulse Engine " + (Main.GIT_COMMIT != null ? "Commit " + Main.GIT_COMMIT : "v" + Main.npeVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 16);
+		descText = new FlxText(12, 0, 1180, "Coconut Engine " + (Main.GIT_COMMIT != null ? "Commit " + Main.GIT_COMMIT : "v" + Main.npeVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 16);
 		descText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		descText.scrollFactor.set();
 		descText.borderSize = 1.5;

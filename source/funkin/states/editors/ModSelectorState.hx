@@ -166,7 +166,7 @@ class ModSelectorState extends MusicBeatState {
 							Mods.currentLoadedMod = currentMod;
 							GlobalHandler.loadGlobalHX();
 
-							Application.current.window.title = 'NotePulse Engine';
+							Application.current.window.title = 'Coconut Engine';
 							if (Mods.modPack != null && Mods.modPack.name != null && Mods.modPack.name != '')
 								Application.current.window.title = Mods.modPack.name;
 						}

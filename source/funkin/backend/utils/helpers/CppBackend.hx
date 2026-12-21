@@ -47,6 +47,12 @@ import funkin.backend.utils.WindowUtil.MessageBoxType;
 #pragma comment(lib, "Shell32.lib")
 #pragma comment(lib, "gdi32.lib")
 
+HWND resolveWindow(double h)
+{
+	if (h != 0) return (HWND)(uintptr_t)(unsigned long long)h;
+	return GetActiveWindow();
+}
+
 BOOL SaveToFile(HBITMAP hBitmap3, LPCTSTR lpszFileName)
 {   
 	HDC hDC;
@@ -193,7 +199,7 @@ class CppBackend {
 
 	#if windows
 	@:functionCode("
-        HWND window = GetActiveWindow();
+        HWND window = resolveWindow(handle);
 		int isDark = isDarkMode ? 1 : 0;
 		
         if (DwmSetWindowAttribute(window, 19, &isDark, sizeof(isDark)) != S_OK) {
@@ -201,10 +207,10 @@ class CppBackend {
         }
         UpdateWindow(window);
     ")
-	public static function setWindowColorMode(isDarkMode:Bool) {}
+	public static function setWindowColorMode(isDarkMode:Bool, handle:Float) {}
 	
 	@:functionCode("
-        HWND window = GetActiveWindow();
+        HWND window = resolveWindow(handle);
 
 		COLORREF finalColor;
 		if(color[0] == -1 && color[1] == -1 && color[2] == -1 && color[3] == -1) { // bad fix, I know :sob:
@@ -222,10 +228,10 @@ class CppBackend {
 			UpdateWindow(window);
 		}
     ")
-	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false) {}
+	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false, handle:Float) {}
 	
 	@:functionCode('
-	HWND window = GetActiveWindow();
+	HWND window = resolveWindow(handle);
 
 	COLORREF finalColor;
 	if(color[0] == -1 && color[1] == -1 && color[2] == -1 && color[3] == -1) { // bad fix, I know :sob:
@@ -239,26 +245,74 @@ class CppBackend {
 		UpdateWindow(window);
 	}
 	')
-	public static function setWindowTitleColor(color:Array<Int>) {}
+	public static function setWindowTitleColor(color:Array<Int>, handle:Float) {}
 	
-	@:functionCode("return MessageBoxA(GetActiveWindow(), text, title, icon | msgType);")
-	public static function makeMessageBox(title:String, text:String, icon:MessageBoxIcon, msgType:MessageBoxType) {
+	@:functionCode("return MessageBoxA(resolveWindow(handle), text, title, icon | msgType);")
+	public static function makeMessageBox(title:String, text:String, icon:MessageBoxIcon, msgType:MessageBoxType, handle:Float) {
 		return 0;
 	}
 
 	@:functionCode("
-        HWND hwnd = GetActiveWindow();
+        HWND hwnd = resolveWindow(handle);
         SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED);
         SetLayeredWindowAttributes(hwnd, RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF), 0, LWA_COLORKEY);
     ")
-    public static function setWindowColorKey(color:Int):Void {}
+    public static function setWindowColorKey(color:Int, handle:Float):Void {}
 
 	@:functionCode("
-        HWND hwnd = GetActiveWindow();
+        HWND hwnd = resolveWindow(handle);
         SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) & ~WS_EX_LAYERED);
         SetWindowPos(hwnd, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     ")
-    public static function resetWindowTransparency():Void {}
+    public static function resetWindowColorKey(handle:Float):Void {}
+
+	// Thanks to LunarCleint for these ones!
+	@:functionCode("
+		HWND hwnd = resolveWindow(handle);
+		if (!hwnd) hwnd = GetForegroundWindow();
+		if (!hwnd) return false;
+
+		HRGN rgn = CreateRectRgn(0, 0, -1, -1);
+
+		DWM_BLURBEHIND bb = {0};
+		bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
+		bb.fEnable = TRUE;
+		bb.hRgnBlur = rgn;
+
+		HRESULT hr = DwmEnableBlurBehindWindow(hwnd, &bb);
+		DeleteObject(rgn);
+
+		return SUCCEEDED(hr);
+	")
+	public static function setWindowTransparency(handle:Float):Bool
+	{
+		return false;
+	}
+
+	@:functionCode("
+		HWND hwnd = resolveWindow(handle);
+		if (!hwnd) hwnd = GetForegroundWindow();
+		if (!hwnd) return false;
+
+		DWM_BLURBEHIND bb = {0};
+		bb.dwFlags = DWM_BB_ENABLE;
+		bb.fEnable = FALSE;
+
+		return SUCCEEDED(DwmEnableBlurBehindWindow(hwnd, &bb));
+	")
+	public static function resetWindowTransparency(handle:Float):Bool
+	{
+		return false;
+	}
+
+	@:functionCode("
+		HWND window = resolveWindow(handle);
+		if (window == NULL) return false;
+		return SetWindowPos(window, topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) != 0;
+	")
+	public static function setWindowTopmost(topmost:Bool, handle:Float):Bool {
+		return false;
+	}
 
 	@:functionCode('
 	// https://stackoverflow.com/questions/15543571/allocconsole-not-displaying-cout
@@ -324,7 +378,7 @@ class CppBackend {
 	public static function beep(freq:Int, duration:Int){}
 
 	@:functionCode('
-		HWND window = GetActiveWindow();
+		HWND window = resolveWindow(handle);
 
 		if (show) {
 			ShowWindow(window, SW_SHOW);
@@ -332,7 +386,7 @@ class CppBackend {
 			ShowWindow(window, SW_HIDE);
 		}
 	')
-	static public function setWindowVisible(show:Bool){}
+	static public function setWindowVisible(show:Bool, handle:Float){}
 
 	@:functionCode('
 		BOOL isAdmin = FALSE;

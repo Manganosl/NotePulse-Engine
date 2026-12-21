@@ -90,14 +90,14 @@ class DiscordClient {
 		presence.details = details;
 		presence.state = state;
 		presence.largeImageKey = 'icon';
-		presence.largeImageText = "NotePulse Engine v" + Main.npeVersion;
+		presence.largeImageText = "Coconut Engine v" + Main.npeVersion;
 		presence.smallImageKey = smallImageKey;
 		presence.startTimestamp = Std.int(startTimestamp / 1000);
 		presence.endTimestamp = Std.int(endTimestamp / 1000);
 		updatePresence();
 
-		presence.button1Label = "NotePulse Engine";
-		presence.button1Url = "https://github.com/Manganosl/NotePulse-Engine";
+		presence.button1Label = "Coconut Engine";
+		presence.button1Url = "https://github.com/Manganosl/Coconut-Engine";
 	}
 
 	public static function updateDiscordInfo(discReq:cpp.Star<DiscordUser>) {

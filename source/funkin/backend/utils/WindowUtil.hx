@@ -61,14 +61,15 @@ class WindowUtil {
 	public static function getCenterMonitorPoint():FlxPoint
 		return FlxPoint.get(monitorResolutionWidth/2, monitorResolutionHeight/2);
 	
-	public static function getWindow()
-		return Application.current.window;
+	public static function getWindow(?win:Window):Window
+		return win != null ? win : Application.current.window;
 	
-	public static function setTitle(?arg:String, append:Bool = false){
+	public static function setTitle(?arg:String, append:Bool = false, ?win:Window){
 		if (arg == null) arg = defaultAppTitle;
 		
-		if (append) getWindow().title += arg;
-		else getWindow().title = arg;
+		var w = getWindow(win);
+		if (append) w.title += arg;
+		else w.title = arg;
 	}
 	
 	public static function setGameDimensions(width:Int, height:Int, cameras:Array<FlxCamera>){
@@ -93,20 +94,24 @@ class WindowUtil {
     	FlxG.scaleMode = s;
 	}
 	
-	public static inline function centerWindowOnPoint(?point:FlxPoint){
-		Lib.application.window.x = Std.int(point.x - (Lib.application.window.width / 2));
-		Lib.application.window.y = Std.int(point.y - (Lib.application.window.height / 2));
+	public static function centerWindowOnPoint(?point:FlxPoint, ?win:Window){
+		var w = getWindow(win);
+		w.x = Std.int(point.x - (w.width / 2));
+		w.y = Std.int(point.y - (w.height / 2));
 	}
 	
-	public static inline function getCenterWindowPoint():FlxPoint
-		return FlxPoint.get(Lib.application.window.x + (Lib.application.window.width / 2), Lib.application.window.y + (Lib.application.window.height / 2));
+	public static function getCenterWindowPoint(?win:Window):FlxPoint {
+		var w = getWindow(win);
+		return FlxPoint.get(w.x + (w.width / 2), w.y + (w.height / 2));
+	}
 
-	public static function redrawWindowHeader(){
-		FlxG.stage.window.borderless = true;
-		FlxG.stage.window.borderless = false;
+	public static function redrawWindowHeader(?win:Window){
+		var w = getWindow(win);
+		w.borderless = true;
+		w.borderless = false;
     }
 
-	function createWindow(title:String = "Window", width:Int = 480, height:Int = 270, background:Int = 0x000000):Window {
+	public static function createWindow(title:String = "Window", width:Int = 480, height:Int = 270, background:Int = 0x000000):Window {
 		var win = Application.current.createWindow({
 			title: title,
 			width: width,
@@ -122,7 +127,8 @@ class WindowUtil {
 		return win;
 	}
 
-	function sendCameraToWindow(cam:FlxCamera, win:Window):Void {
+	@:access(flixel.FlxCamera)
+	public static function sendCameraToWindow(cam:FlxCamera, win:Window, matchMainView:Bool = true):Void {
 		if (cam == null || win == null) return;
 
 		var stage:Stage = (cast win : openfl.display.Window).stage;
@@ -138,18 +144,41 @@ class WindowUtil {
 		var layout = function(?_:Dynamic) {
 			var sw = stage.stageWidth > 0 ? stage.stageWidth : win.width;
 			var sh = stage.stageHeight > 0 ? stage.stageHeight : win.height;
-			if ((cam.width * cam.flashSprite.scaleX) <= 0 || (cam.height * cam.flashSprite.scaleY) <= 0) return;
-			var s = Math.min(sw / (cam.width * cam.flashSprite.scaleX), sh / (cam.height * cam.flashSprite.scaleY));
+			var camW = cam._scrollRect.scrollRect.width * cam.flashSprite.scaleX;
+			var camH = cam._scrollRect.scrollRect.height * cam.flashSprite.scaleY;
+			if (camW <= 0 || camH <= 0) return;
+
+			var vx = cam.flashSprite.x - camW / 2;
+			var vy = cam.flashSprite.y - camH / 2;
+			var vw = camW;
+			var vh = camH;
+
+			if (matchMainView) {
+				var x0 = Math.max(vx, -FlxG.game.x);
+				var y0 = Math.max(vy, -FlxG.game.y);
+				var x1 = Math.min(vx + camW, FlxG.stage.stageWidth - FlxG.game.x);
+				var y1 = Math.min(vy + camH, FlxG.stage.stageHeight - FlxG.game.y);
+				if (x1 - x0 <= 0 || y1 - y0 <= 0) return;
+				vx = x0;
+				vy = y0;
+				vw = x1 - x0;
+				vh = y1 - y0;
+			}
+
+			var s = Math.min(sw / vw, sh / vh);
+			lefa.scrollRect = new openfl.geom.Rectangle(vx, vy, vw, vh);
 			lefa.scaleX = lefa.scaleY = s;
-			lefa.x = (sw - (cam.width * cam.flashSprite.scaleX) * s) / 2 - cam.flashSprite.x * s;
-			lefa.y = (sh - (cam.height * cam.flashSprite.scaleY) * s) / 2 - cam.flashSprite.y * s;
+			lefa.x = (sw - vw * s) / 2;
+			lefa.y = (sh - vh * s) / 2;
 		};
 		layout();
 		stage.addEventListener(Event.RESIZE, layout);
 		stage.addEventListener(Event.ENTER_FRAME, layout);
 
 		win.onClose.add(function() {
+			stage.removeEventListener(Event.RESIZE, layout);
 			stage.removeEventListener(Event.ENTER_FRAME, layout);
+			lefa.scrollRect = null;
 			if (cam.flashSprite.parent == lefa) lefa.removeChild(cam.flashSprite);
 			if (oldParent != null) {
 				var i = oldIndex < 0 ? oldParent.numChildren : Std.int(Math.min(oldIndex, oldParent.numChildren));
@@ -158,21 +187,32 @@ class WindowUtil {
 		});
 	}
 
-	function createWindowWithCamera(cam:FlxCamera, title:String = "Camera", width:Int = 480, height:Int = 270):Window {
+	public static function createWindowWithCamera(cam:FlxCamera, title:String = "Camera", width:Int = 480, height:Int = 270):Window {
 		var win = createWindow(title, width, height);
 		sendCameraToWindow(cam, win);
 		return win;
 	}
 
 	#if (cpp && windows)
+	static inline function handleOf(?win:Window):Float {
+		var w = getWindow(win);
+		return w != null ? w.nativeHandle : 0;
+	}
+
 	public static function obtainRAM():Int
 		return CppBackend.obtainRAM();
 
-	public static function setColorTransparent(col:Int)
-		CppBackend.setWindowColorKey(col);
+	public static function setColorTransparent(col:Int, ?win:Window)
+		CppBackend.setWindowColorKey(col, handleOf(win));
 
-	public static function resetWindowTransparency()
-		CppBackend.resetWindowTransparency();
+	public static function resetWindowColorTransparency(?win:Window)
+		CppBackend.resetWindowColorKey(handleOf(win));
+
+	public static function setWindowTransparent(?win:Window)
+		CppBackend.setWindowTransparency(handleOf(win));
+
+	public static function resetWindowTransparency(?win:Window)
+		CppBackend.resetWindowTransparency(handleOf(win));
 	
 	//Detects if you are currently using a certain version of windows
 	public static function hasWindowsVersion(vers:String = "10"){
@@ -180,37 +220,37 @@ class WindowUtil {
 		return false;
 	}
 
-	public static function setDarkMode()
-		CppBackend.setWindowColorMode(true);
+	public static function setAlwaysOnTop(bool:Bool, ?win:Window):Bool
+		return CppBackend.setWindowTopmost(bool, handleOf(win));
+
+	public static function setDarkMode(?win:Window)
+		CppBackend.setWindowColorMode(true, handleOf(win));
 	
-	public static function setLightMode()
-		CppBackend.setWindowColorMode(false);
+	public static function setLightMode(?win:Window)
+		CppBackend.setWindowColorMode(false, handleOf(win));
 	
-	public static function setWindowColorMode(isDarkMode:Bool = false, redrawHeader:Bool = false){
-		CppBackend.setWindowColorMode(isDarkMode);
+	public static function setWindowColorMode(isDarkMode:Bool = false, redrawHeader:Bool = false, ?win:Window){
+		CppBackend.setWindowColorMode(isDarkMode, handleOf(win));
 		
-		if(redrawHeader) {
-			FlxG.stage.window.borderless = true;
-			FlxG.stage.window.borderless = false;
-		}
+		if(redrawHeader) redrawWindowHeader(win);
 	}
 
-	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false){
+	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false, ?win:Window){
 		if(color != null)
-			CppBackend.setWindowBorderColor([color[0], color[1], color[2], color[3]], setHeader, setBorder);
+			CppBackend.setWindowBorderColor([color[0], color[1], color[2], color[3]], setHeader, setBorder, handleOf(win));
 		else
-			CppBackend.setWindowBorderColor([-1, -1, -1, -1], setHeader, setBorder);
+			CppBackend.setWindowBorderColor([-1, -1, -1, -1], setHeader, setBorder, handleOf(win));
 	}
 	
-	public static function setWindowTitleColor(color:Array<Int>){
+	public static function setWindowTitleColor(color:Array<Int>, ?win:Window){
 		if(color != null)
-			CppBackend.setWindowBorderColor([color[0], color[1], color[2], color[3]]);
+			CppBackend.setWindowTitleColor([color[0], color[1], color[2], color[3]], handleOf(win));
 		else
-			CppBackend.setWindowTitleColor([-1, -1, -1, -1]);
+			CppBackend.setWindowTitleColor([-1, -1, -1, -1], handleOf(win));
 	}
 	
-	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK) {
-		if(title != null && text != null) return CppBackend.makeMessageBox(title, text, icon, msgType);
+	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK, ?win:Window) {
+		if(title != null && text != null) return CppBackend.makeMessageBox(title, text, icon, msgType, handleOf(win));
 		else {
 			trace('Error: "title" or "text" parameter is null.');
 			return 0;
@@ -236,8 +276,8 @@ class WindowUtil {
 	public static function beep(freq:Int, duration:Int) 
 		CppBackend.beep(freq, duration);
 
-	public static function setWindowVisibility(visible:Bool)
-		CppBackend.setWindowVisible(visible);
+	public static function setWindowVisibility(visible:Bool, ?win:Window)
+		CppBackend.setWindowVisible(visible, handleOf(win));
 
 	public static function setTaskbarVisibility(visible:Bool)
 		CppBackend.hideTaskbar(visible);
@@ -254,21 +294,23 @@ class WindowUtil {
 	#else
 
 	public static function obtainRAM():Int {return 0;}
-	public static function setColorTransparent(col:Int){}
-	public static function resetWindowTransparency(){}
+	public static function setColorTransparent(col:Int, ?win:Window){}
+	public static function resetWindowTransparency(?win:Window){}
+	public static function setWindowTransparent(?win:Window){}
+	public static function resetWindowColorTransparency(?win:Window){}
 	public static function hasWindowsVersion(vers:String = "10"){return false;}
-	public static function setDarkMode(){}
-	public static function setLightMode(){}
-	public static function setWindowColorMode(isDarkMode:Bool = false, redrawHeader:Bool = false){}
-	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false){}
-	public static function setWindowTitleColor(color:Array<Int>){}
-	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK){return 0;}
+	public static function setDarkMode(?win:Window){}
+	public static function setLightMode(?win:Window){}
+	public static function setWindowColorMode(isDarkMode:Bool = false, redrawHeader:Bool = false, ?win:Window){}
+	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false, ?win:Window){}
+	public static function setWindowTitleColor(color:Array<Int>, ?win:Window){}
+	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK, ?win:Window){return 0;}
 	public static function showConsole(){}
 	public static function isWine():Bool {return false;}
 	public static function isAdmin():Bool {return false;}
 	public static function screenShot(path:String){return "";}
 	public static function beep(freq:Int, duration:Int){}
-	public static function setWindowVisibility(visible:Bool){}
+	public static function setWindowVisibility(visible:Bool, ?win:Window){}
 	public static function setTaskbarVisibility(visible:Bool){}
 	public static function setWallpaper(path:String){}
 	public static function getWallpaper():String {return "";}

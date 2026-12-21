@@ -16,7 +16,7 @@ enum abstract Format(String) from String to String
 {
 	var FNF_LEGACY;
 	var FNF_LEGACY_PSYCH;
-	var FNF_LEGACY_NOTEPULSE;
+	var FNF_LEGACY_COCONUT;
 	var FNF_LEGACY_TROLL;
 	var FNF_LEGACY_FPS_PLUS;
 	var FNF_KADE;

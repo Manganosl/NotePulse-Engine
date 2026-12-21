@@ -420,7 +420,7 @@ class ChartEditorState extends MusicBeatState {
 		fullTipText.screenCenter();
 		add(fullTipText);
 
-		Application.current.window.title = "* NotePulse Engine | Charting " + 
+		Application.current.window.title = "* Coconut Engine | Charting " + 
 		PlayState.SONG.song + " - " + Difficulty.getString();
 
 		super.create();
@@ -2686,7 +2686,7 @@ class ChartEditorState extends MusicBeatState {
 	{
 		updateChartData();
 
-		PlayState.SONG.format = "notepulse";
+		PlayState.SONG.format = "coconut";
 
 		if (PlayState.SONG.events != null && PlayState.SONG.events.length > 1)
 			PlayState.SONG.events.sort(sortByTime);

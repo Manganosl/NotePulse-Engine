@@ -47,7 +47,7 @@ class MiscSettingsSubState extends BaseOptionsMenu
 		#if CHECK_FOR_UPDATES
 		if(Main.GIT_COMMIT == null){
 			var option:Option = new Option('Check for Updates',
-				'On Release builds, turn this on to check for NotePulse updates when you start the game.',
+				'On Release builds, turn this on to check for Coconut Engine updates when you start the game.',
 				'checkForUpdates',
 				'bool');
 			addOption(option);

@@ -18,7 +18,7 @@ import moonchart.formats.OsuMania;
 import moonchart.formats.GuitarHero;
 import moonchart.formats.StepMania;
 import moonchart.formats.Quaver;
-import moonchart.formats.fnf.legacy.FNFNotepulse;
+import moonchart.formats.fnf.legacy.FNFCoconut;
 import moonchart.formats.fnf.FNFCodename;
 import moonchart.formats.fnf.FNFVSlice;
 
@@ -489,7 +489,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 				upperBox.isMinimized = true;
 	
 				charter.updateChartData();
-				charter.fileDialog.save('events.json', PsychJsonPrinter.print({events: PlayState.SONG.events, format: 'notepulse'}, ['events']),
+				charter.fileDialog.save('events.json', PsychJsonPrinter.print({events: PlayState.SONG.events, format: 'coconut'}, ['events']),
 					function() showOutput('Events saved successfully to: ${charter.fileDialog.path}', false, true), null,
 					function() showOutput('Error on saving events!', true));
 			}, btnWid);
@@ -564,7 +564,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 
 					try {
 						var vsliceChart = new FNFVSlice().fromFile(pathToChart, pathToMeta);
-						var finalChart = new FNFNotepulse().fromFormat(vsliceChart);
+						var finalChart = new FNFCoconut().fromFormat(vsliceChart);
 						
 						if (finalChart == null || finalChart.data == null || finalChart.data.song == null) {
 							showOutput('Error: The chart data conversion failed.', true);
@@ -657,7 +657,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 					try
 					{
 						var cneChart = new FNFCodename().fromFile(pathToChart, pathToMeta);
-						var finalChart = new FNFNotepulse().fromFormat(cneChart);
+						var finalChart = new FNFCoconut().fromFormat(cneChart);
 						
 						if (finalChart == null || finalChart.data == null || finalChart.data.song == null) {
 							showOutput('Error: The chart data conversion failed.', true);
@@ -739,7 +739,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 				
 				try {
 					var osuChart = new OsuMania().fromFile(pathToChart);
-					var finalChart = new FNFNotepulse().fromFormat(osuChart);
+					var finalChart = new FNFCoconut().fromFormat(osuChart);
 						
 					if (finalChart == null || finalChart.data == null || finalChart.data.song == null) {
 						showOutput('Error: The chart data conversion failed.', true);
@@ -813,7 +813,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 				
 				try {
 					var guitarChart = new GuitarHero().fromFile(pathToChart);
-					var finalChart = new FNFNotepulse().fromFormat(guitarChart);
+					var finalChart = new FNFCoconut().fromFormat(guitarChart);
 						
 					if (finalChart == null || finalChart.data == null || finalChart.data.song == null) {
 						showOutput('Error: The chart data conversion failed.', true);
@@ -887,7 +887,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 				
 				try {
 					var guitarChart = new StepMania().fromFile(pathToChart);
-					var finalChart = new FNFNotepulse().fromFormat(guitarChart);
+					var finalChart = new FNFCoconut().fromFormat(guitarChart);
 						
 					if (finalChart == null || finalChart.data == null || finalChart.data.song == null) {
 						showOutput('Error: The chart data conversion failed.', true);
@@ -961,7 +961,7 @@ class ChartEditorUI extends FlxSpriteContainer implements UIEventHandler.UIEvent
 				
 				try {
 					var guitarChart = new Quaver().fromFile(pathToChart);
-					var finalChart = new FNFNotepulse().fromFormat(guitarChart);
+					var finalChart = new FNFCoconut().fromFormat(guitarChart);
 						
 					if (finalChart == null || finalChart.data == null || finalChart.data.song == null) {
 						showOutput('Error: The chart data conversion failed.', true);

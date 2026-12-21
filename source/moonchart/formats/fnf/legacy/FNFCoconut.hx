@@ -9,7 +9,7 @@ import moonchart.formats.fnf.FNFGlobal;
 import moonchart.formats.fnf.legacy.FNFLegacy;
 import moonchart.formats.fnf.legacy.FNFPsych;
 
-typedef NotepulseJsonFormat = PsychJsonFormat &
+typedef CoconutJsonFormat = PsychJsonFormat &
 {
 	?format:String,
 	?mania:Int,
@@ -23,7 +23,7 @@ typedef NotepulseJsonFormat = PsychJsonFormat &
 	?bpmEvents:Bool
 }
 
-typedef NotepulseCamEvent =
+typedef CoconutCamEvent =
 {
 	time:Float,
 	target:Int,
@@ -39,18 +39,18 @@ private final KEYS_PER_PLAYER:Int = 4;
 
 @:private
 @:noCompletion
-class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
+class FNFCoconutBasic<T:CoconutJsonFormat> extends FNFPsychBasic<T> {
 	public static function __getFormat():FormatData {
 		return {
-			ID: FNF_LEGACY_NOTEPULSE,
-			name: "FNF (Notepulse)",
+			ID: FNF_LEGACY_COCONUT,
+			name: "FNF (Coconut)",
 			description: "FNF Legacy branching format that stores per-note lane data.",
 			extension: "json",
 			formatFile: FNFLegacy.formatFile,
 			hasMetaFile: POSSIBLE,
 			metaFileExtension: "json",
-			specialValues: ['"format":"notepulse"', '?"mania":', '?"lanes":'],
-			handler: FNFNotepulseBasic
+			specialValues: ['"format":"coconut"', '?"mania":', '?"lanes":'],
+			handler: FNFCoconutBasic
 		}
 	}
 
@@ -204,7 +204,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		return [event.time, packed];
 	}
 
-	override function fromBasicFormat(chart:BasicChart, ?diff:FormatDifficulty):FNFNotepulseBasic<T> {
+	override function fromBasicFormat(chart:BasicChart, ?diff:FormatDifficulty):FNFCoconutBasic<T> {
 		offsetMustHits = false;
 		eventSources = chart.meta.inputFormats ?? [];
 		adaptBpmChanges = chart.meta.bpmChanges;
@@ -283,7 +283,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		var basic = super.fromBasicFormat(chart, diff);
 		var song = basic.data.song;
 
-		song.format = "notepulse";
+		song.format = "Coconut";
 		song.mania = mania;
 		song.lanes = lanes;
 		song.extraPlayers = chart.meta.extraData.get(EXTRA_PLAYERS) ?? ([] : Array<String>);
@@ -323,7 +323,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		events.push([time, [sub]]);
 	}
 
-	function makeCamEvent(time:Float, target:Int):NotepulseCamEvent {
+	function makeCamEvent(time:Float, target:Int):CoconutCamEvent {
 		return {
 			time: time,
 			target: target,
@@ -336,13 +336,13 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		};
 	}
 
-	function sameCamEvent(a:NotepulseCamEvent, b:NotepulseCamEvent):Bool {
+	function sameCamEvent(a:CoconutCamEvent, b:CoconutCamEvent):Bool {
 		if(a.tween || b.tween) return false;
 		return a.target == b.target && a.ofsX == b.ofsX && a.ofsY == b.ofsY;
 	}
 
-	function resolveCodenameCamData(event:BasicEvent, time:Float, target:Int):NotepulseCamEvent {
-		var cam:NotepulseCamEvent = makeCamEvent(time, target);
+	function resolveCodenameCamData(event:BasicEvent, time:Float, target:Int):CoconutCamEvent {
+		var cam:CoconutCamEvent = makeCamEvent(time, target);
 		var values:Array<Dynamic> = Util.resolveEventValues(event);
 
 		cam.tween = values[1] != null ? asBool(values[1]) : cam.tween;
@@ -362,11 +362,11 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		return cam;
 	}
 
-	function resolveCamData(event:BasicEvent, time:Float, target:Int):NotepulseCamEvent {
+	function resolveCamData(event:BasicEvent, time:Float, target:Int):CoconutCamEvent {
 		if(event.name == FNFCodename.CODENAME_CAM_MOVEMENT)
 			return resolveCodenameCamData(event, time, target);
 
-		var cam:NotepulseCamEvent = makeCamEvent(time, target);
+		var cam:CoconutCamEvent = makeCamEvent(time, target);
 
 		var data:Dynamic = event.data;
 		if(data == null || Type.typeof(data) != TObject)
@@ -417,7 +417,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		var camSources:Array<BasicEvent> = [for (event in sourceEvents) if(FNFGlobal.isCamFocus(event)) event];
 		Timing.sortEvents(camSources);
 
-		var camEvents:Array<NotepulseCamEvent> = [];
+		var camEvents:Array<CoconutCamEvent> = [];
 		for (event in camSources){
 			var target:Int = switch (FNFGlobal.resolveCamFocus(event)){
 				case DAD: 0;
@@ -430,7 +430,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 				if(rawTarget != null && rawTarget >= 0)
 					target = rawTarget;
 			}
-			var cam:NotepulseCamEvent = resolveCamData(event, Math.max(event.time, 0), target);
+			var cam:CoconutCamEvent = resolveCamData(event, Math.max(event.time, 0), target);
 
 			if(camEvents.length > 0 && camEvents[camEvents.length - 1].time == cam.time)
 				camEvents[camEvents.length - 1] = cam;
@@ -441,13 +441,13 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		if(camEvents.length == 0 || camEvents[0].time > 0.5)
 			camEvents.unshift(makeCamEvent(0, 1));
 
-		var lastCam:NotepulseCamEvent = null;
+		var lastCam:CoconutCamEvent = null;
 		for (cam in camEvents){
 			if(lastCam != null && sameCamEvent(lastCam, cam)) continue;
 
 			lastCam = cam;
 			addTimelineEvent(events, cam.time, [
-				FNFGlobal.NOTEPULSE_CAM_FOCUS_EVENT,
+				FNFGlobal.COCONUT_CAM_FOCUS_EVENT,
 				cam.target,
 				cam.tween,
 				cam.steps,
@@ -465,7 +465,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 			if(Util.equalFloat(change.bpm, lastBpm)) continue;
 
 			lastBpm = change.bpm;
-			addTimelineEvent(events, Math.max(change.time, 0), [FNFGlobal.NOTEPULSE_BPM_EVENT, change.bpm]);
+			addTimelineEvent(events, Math.max(change.time, 0), [FNFGlobal.COCONUT_BPM_EVENT, change.bpm]);
 		}
 
 		events.sort((a, b) -> Util.sortValues(a.time, b.time));
@@ -487,7 +487,7 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 		for (event in (data.song.events ?? [])){
 			for (sub in event.pack){
 				var raw:Array<Dynamic> = cast sub;
-				if(Std.string(raw[0]) != FNFGlobal.NOTEPULSE_BPM_EVENT) continue;
+				if(Std.string(raw[0]) != FNFGlobal.COCONUT_BPM_EVENT) continue;
 
 				var value:Float = Std.parseFloat(Std.string(raw[1]));
 				if(!Math.isNaN(value) && value > 0)
@@ -507,10 +507,10 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 				var raw:Array<Dynamic> = cast pack;
 				var name:String = Std.string(raw[0]);
 
-				if(name == FNFGlobal.NOTEPULSE_BPM_EVENT)
+				if(name == FNFGlobal.COCONUT_BPM_EVENT)
 					continue;
 
-				if(name == FNFGlobal.NOTEPULSE_CAM_FOCUS_EVENT)
+				if(name == FNFGlobal.COCONUT_CAM_FOCUS_EVENT)
 					events.push(Util.makeArrayEvent(time, name, [Std.parseInt(Std.string(raw[1])) ?? 1]));
 				else
 					events.push(Util.makeArrayEvent(time, name, raw.slice(1)));
@@ -586,4 +586,4 @@ class FNFNotepulseBasic<T:NotepulseJsonFormat> extends FNFPsychBasic<T> {
 	}
 }
 
-typedef FNFNotepulse = FNFNotepulseBasic<NotepulseJsonFormat>;
+typedef FNFCoconut = FNFCoconutBasic<CoconutJsonFormat>;

@@ -31,4 +31,12 @@ class Config {
 
 	@:unreflective
 	public static final IMPORT_BLACKLIST:Array<String> = [];
+
+	public static function isBlocked(className:String):Bool {
+		for (blocked in IMPORT_BLACKLIST)
+			if (className == blocked || StringTools.startsWith(className, blocked + "."))
+				return true;
+		
+		return false;
+	}
 }

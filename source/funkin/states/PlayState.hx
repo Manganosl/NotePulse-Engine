@@ -544,7 +544,7 @@ class PlayState extends MusicBeatState
 		#end
 
 		Application.current.window.title = (chartingMode ? "* " : "") + 
-		(((Mods.currentLoadedMod != null && Mods.currentLoadedMod != "" && Mods.modPack.name != null && Mods.modPack.name != "") ? Mods.modPack.name : "NotePulse Engine"))
+		(((Mods.currentLoadedMod != null && Mods.currentLoadedMod != "" && Mods.modPack.name != null && Mods.modPack.name != "") ? Mods.modPack.name : "Coconut Engine"))
 		 + " | " + SONG.song + " - " + Difficulty.getString() + 
 		" [x" + playbackRate + "]" + 
 		(isPlayerOpponent ? " - Playing as Opponent" : "");

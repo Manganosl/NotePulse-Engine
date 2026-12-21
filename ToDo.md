@@ -35,3 +35,6 @@
 
 ## 29/06/2026
 - [X] Fix lag on sustain notes when using perspective (Most probably the shader's fault) **Fixed somehow? 01/07/2026**
+
+# 20/12/2026
+- [ ] Document everything (Boring part)

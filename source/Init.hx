@@ -51,7 +51,7 @@ class Init extends FlxState {
 		#if CHECK_FOR_UPDATES
 		if(ClientPrefs.data.checkForUpdates) {
 			Log.hxTrace('checking for update');
-			var http = new haxe.Http("https://raw.githubusercontent.com/Manganosl/NotePulse-Engine/refs/heads/main/CurrentVersion.md");
+			var http = new haxe.Http("https://raw.githubusercontent.com/Manganosl/Coconut-Engine/refs/heads/main/CurrentVersion.md");
 
 			http.onData = function (data:String)
 			{
@@ -99,7 +99,7 @@ class Init extends FlxState {
 		var useModState:Bool = Mods.currentLoadedMod != "" && Mods.modPack != null && !Mods.multipleForcedMods && Mods.modPack.forceStates;
 		if(useModState){
 			GlobalHandler.loadGlobalHX();
-			Application.current.window.title = (Mods.modPack.name != null && Mods.modPack.name != "") ? Mods.modPack.name : "NotePulse Engine";
+			Application.current.window.title = (Mods.modPack.name != null && Mods.modPack.name != "") ? Mods.modPack.name : "Coconut Engine";
 		}
 
 		if(Mods.multipleForcedMods){

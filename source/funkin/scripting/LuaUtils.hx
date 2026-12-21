@@ -522,8 +522,8 @@ class LuaUtils
 	public static function get_preprocessors() {
 		var _preprocessors:Map<String, Dynamic> = funkin.backend.utils.MacroUtil.compilerDefines;
 
-		_preprocessors.set("NOTEPULSE_ENGINE", true);
-		_preprocessors.set("NOTEPULSE_ENGINE_VER", Main.npeVersion);
+		_preprocessors.set("COCONUT_ENGINE", true);
+		_preprocessors.set("COCONUT_ENGINE_VER", Main.npeVersion);
 		_preprocessors.set("BUILD_TARGET", LuaUtils.getBuildTarget());
 
 		return _preprocessors;

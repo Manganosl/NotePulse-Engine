@@ -36,13 +36,9 @@ enum abstract BasicFNFCamFocus(Int) from Int to Int
  */
 class FNFGlobal
 {
-	/**
-	 * Names of the timeline events used by the Notepulse format.
-	 * Camera focus uses the player index as its value (0 = opponent, 1 = boyfriend, 2 = girlfriend).
-	 */
-	public static inline var NOTEPULSE_CAM_FOCUS_EVENT:String = "Camera Focus";
+	public static inline var COCONUT_CAM_FOCUS_EVENT:String = "Camera Focus";
 
-	public static inline var NOTEPULSE_BPM_EVENT:String = "Change BPM";
+	public static inline var COCONUT_BPM_EVENT:String = "Change BPM";
 
 	/**
 	 * Creates a ``FNFNoteTypeResolver`` instance for use with FNF Note types
@@ -95,7 +91,7 @@ class FNFGlobal
 		{
 			return (e.data is Int) ? e.data : Std.parseInt(Std.string(e.data.char));
 		});
-		camFocus.set(NOTEPULSE_CAM_FOCUS_EVENT, (e) ->
+		camFocus.set(COCONUT_CAM_FOCUS_EVENT, (e) ->
 		{
 			return switch (Std.parseInt(Std.string(Util.resolveEventValues(e)[0])))
 			{
