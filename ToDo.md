@@ -38,3 +38,11 @@
 
 # 20/12/2026
 - [ ] Document everything (Boring part)
+
+# 23/12/2026
+- [ ] Fix Modchart Editor grid not adapting to BPM changes (Delete ChartingGridSprite)
+- [ ] Fix rare bug where arrow path meshes get abandoned
+- [X] Fix memory leak related to custom sustain drawing
+- [ ] Posibly modify moonchart so scroll speed and velocity changes from OSU charts are parsed too?
+- [ ] Fix moonchart detecting a space at the start of each song name from osu charts ("Title: SongName" the space at the start is detected too)
+- [ ] Fix chart editor's custom event UI elements not being added at the right z-indexes

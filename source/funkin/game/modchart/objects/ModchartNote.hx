@@ -1,6 +1,8 @@
 package funkin.game.modchart.objects;
 
 import flixel.math.FlxPoint;
+import flixel.graphics.FlxGraphic;
+import flixel.graphics.frames.FlxFrame;
 
 import funkin.objects.FunkinSprite;
 import funkin.game.modchart.math.DrawInstruction;
@@ -23,7 +25,12 @@ typedef CurveData = {
 	var transform:ColorTransform;
 }
 
+/**
+ * Custom sustain rendering made from reading FunkinModchart's and Troll Engine's code
+ */
 class ModchartNote extends FunkinSprite {
+	static final noExclusions:Array<String> = [];
+
 	public var vec3Cache:DrawInstruction = new DrawInstruction();
 	public var defScale:FlxPoint = FlxPoint.get();
 
@@ -50,284 +57,342 @@ class ModchartNote extends FunkinSprite {
 		transform: new ColorTransform()
 	}
 
+	var sampleAlphas:Array<Float> = [];
+	var sampleGlowR:Array<Float> = [];
+	var sampleGlowG:Array<Float> = [];
+	var sampleGlowB:Array<Float> = [];
+	var sampleVisualDiffs:Array<Float> = [];
+
+	var walkOffsets:Array<Float> = [];
+	var walkX:Array<Float> = [];
+	var walkY:Array<Float> = [];
+	var walkAlpha:Array<Float> = [];
+	var walkGlowR:Array<Float> = [];
+	var walkGlowG:Array<Float> = [];
+	var walkGlowB:Array<Float> = [];
+	var walkLengths:Array<Float> = [];
+
+	var cameraTopX:Array<Float> = [];
+	var cameraTopY:Array<Float> = [];
+	var cameraBottomX:Array<Float> = [];
+	var cameraBottomY:Array<Float> = [];
+
+	var pointX:Float = 0;
+	var pointY:Float = 0;
+	var pointAlpha:Float = 1;
+	var pointGlowR:Float = 0;
+	var pointGlowG:Float = 0;
+	var pointGlowB:Float = 0;
+
 	override function destroy() {
 		defScale.put();
 		_curveData.point.put();
 		super.destroy();
 	}
 
-	function drawSustain() {
-		final n:Note = cast this;
-		if (frames == null || frame == null) {
-			super.draw();
-			return;
+	static inline function getBetween(values:Array<Float>, index:Int, howFar:Float):Float
+		return values[index - 1] + (values[index] - values[index - 1]) * howFar;
+
+	function getPointAtTime(note:Note, modManager:Dynamic, player:Int, sampleTime:Float, visualDiff:Float):Void {
+		final timeDifference:Float = sampleTime - Conductor.songPosition;
+		final sampleBeat:Float = Conductor.getStep(sampleTime) / 4;
+
+		final pos:DrawInstruction = modManager.getPos(note.strumTime, visualDiff, timeDifference, sampleBeat, note.noteData, player, this, noExclusions, vec3Cache);
+		var newX:Float = pos.x + note.offsetX;
+		var newY:Float = pos.y + note.offsetY;
+		if (note.parent != null) {
+			newX += note.parent.width / 2 - width / 2;
+			newY += note.parent.height / 2;
 		}
+		newY += note.strum.y - 50;
 
-		final pf:Dynamic = n.createdFrom;
-		final modManager:Dynamic = pf.modManager;
-		final pN:Int = n.playField != null ? n.playField.player : 0;
-		final songSpeed:Float = pf.songSpeed;
+		pointX = newX + (origin.x - offset.x);
+		pointY = newY + (origin.y - offset.y);
+		pointAlpha = pos.alpha;
+		pointGlowR = pos.glowR;
+		pointGlowG = pos.glowG;
+		pointGlowB = pos.glowB;
+	}
 
-		@:privateAccess
-		var segLength:Float = Math.max(((pf.initialCrochet + 8) / 4), 10);
-		if (!n.isSustainEnd && n.nextNote != null && n.nextNote.isSustainNote)
-			segLength = Math.max(n.nextNote.strumTime - n.strumTime + 2 + extraSusLength, 1);
+	inline function saveSamplePoint(visualDiff:Float):Void {
+		_curveData.samplesX.push(pointX);
+		_curveData.samplesY.push(pointY);
+		sampleAlphas.push(pointAlpha);
+		sampleGlowR.push(pointGlowR);
+		sampleGlowG.push(pointGlowG);
+		sampleGlowB.push(pointGlowB);
+		sampleVisualDiffs.push(visualDiff);
+	}
 
-		final halfW:Float = frameWidth * 0.5 * Math.abs(scale.x);
+	inline function saveWalkPoint():Void {
+		walkX.push(pointX);
+		walkY.push(pointY);
+		walkAlpha.push(pointAlpha);
+		walkGlowR.push(pointGlowR);
+		walkGlowG.push(pointGlowG);
+		walkGlowB.push(pointGlowB);
+	}
 
-		var tStart:Float = 0;
-		if (clipRect != null && frameHeight > 0)
-			tStart = Math.max(0, Math.min(1, clipRect.y / frameHeight));
-
-		if (tStart >= 1) return;
-
+	function makeSamples(note:Note, modManager:Dynamic, player:Int, songSpeed:Float, segmentLength:Float, startFraction:Float, segmentCount:Int):Void {
 		_curveData.samplesX.resize(0);
 		_curveData.samplesY.resize(0);
+		sampleAlphas.resize(0);
+		sampleGlowR.resize(0);
+		sampleGlowG.resize(0);
+		sampleGlowB.resize(0);
+		sampleVisualDiffs.resize(0);
 
-		var sampleAlphas:Array<Float> = [];
-		var sampleGlowsR:Array<Float> = [];
-		var sampleGlowsG:Array<Float> = [];
-		var sampleGlowsB:Array<Float> = [];
-		var sampleVDiffs:Array<Float> = [];
+		final fullLength:Float = frameHeight * Math.abs(scale.y);
 
-		final segs:Int = n.playField.sustainSegments;
+		if (note.isSustainEnd) {
+			final startVisualDiff:Float = modManager.getVisPos(Conductor.songPosition, note.strumTime, songSpeed);
+			final rawPixelsPerMs:Float = modManager.getVisPos(Conductor.songPosition, note.strumTime + 1, songSpeed) - startVisualDiff;
+			final pixelsPerMs:Float = Math.abs(rawPixelsPerMs);
+			final direction:Float = rawPixelsPerMs >= 0 ? 1 : -1;
 
-		var ptX:Float = 0, ptY:Float = 0, ptA:Float = 1, ptGR:Float = 0, ptGG:Float = 0, ptGB:Float = 0;
-		inline function evalPoint(sampleStrumTime:Float, vDiff:Float):Void {
-			final diff:Float = sampleStrumTime - Conductor.songPosition;
-			final sampBeat:Float = Conductor.getStep(sampleStrumTime) / 4;
-
-			var samplePos = modManager.getPos(n.strumTime, vDiff, diff, sampBeat, n.noteData, pN, this, [], vec3Cache);
-			var sx:Float = samplePos.x + n.offsetX;
-			var sy:Float = samplePos.y + n.offsetY;
-			if (n.parent != null) {
-				sx += n.parent.width / 2 - width / 2;
-				sy += n.parent.height / 2;
+			if (pixelsPerMs > 0.0001 && fullLength > 0.0001) {
+				makeSamplesForEnd(note, modManager, player, startFraction, segmentCount, fullLength, startVisualDiff, pixelsPerMs, direction);
+				return;
 			}
-			sy += n.strum.y - 50;
-
-			sx += origin.x - offset.x;
-			sy += origin.y - offset.y;
-
-			ptX = sx;
-			ptY = sy;
-			ptA = samplePos.alpha;
-			ptGR = samplePos.glowR;
-			ptGG = samplePos.glowG;
-			ptGB = samplePos.glowB;
 		}
 
-		final totalLen:Float = frameHeight * Math.abs(scale.y);
-		var fixedEnd:Bool = false;
-		var baseVDiff:Float = 0;
-		var pxPerMs:Float = 0;
-		var dirSign:Float = 1;
-		if(n.isSustainEnd){
-			baseVDiff = modManager.getVisPos(Conductor.songPosition, n.strumTime, songSpeed);
-			final rawPx:Float = modManager.getVisPos(Conductor.songPosition, n.strumTime + 1, songSpeed) - baseVDiff;
-			pxPerMs = Math.abs(rawPx);
-			dirSign = rawPx >= 0 ? 1 : -1;
-			fixedEnd = pxPerMs > 0.0001 && totalLen > 0.0001;
+		for (i in 0...segmentCount + 1) {
+			final progress:Float = startFraction + (1 - startFraction) * (i / segmentCount);
+			final sampleTime:Float = note.strumTime + segmentLength * progress;
+			final visualDiff:Float = modManager.getVisPos(Conductor.songPosition, sampleTime, songSpeed);
+
+			getPointAtTime(note, modManager, player, sampleTime, visualDiff);
+			saveSamplePoint(visualDiff);
+		}
+	}
+
+	function makeSamplesForEnd(note:Note, modManager:Dynamic, player:Int, startFraction:Float, segmentCount:Int, fullLength:Float, startVisualDiff:Float, pixelsPerMs:Float, direction:Float):Void {
+		walkOffsets.resize(0);
+		walkX.resize(0);
+		walkY.resize(0);
+		walkAlpha.resize(0);
+		walkGlowR.resize(0);
+		walkGlowG.resize(0);
+		walkGlowB.resize(0);
+		walkLengths.resize(0);
+
+		walkOffsets.push(0);
+		walkLengths.push(0);
+		getPointAtTime(note, modManager, player, note.strumTime, startVisualDiff);
+		saveWalkPoint();
+
+		final stepLength:Float = fullLength / (segmentCount * 4);
+		final maxSteps:Int = segmentCount * 4 * 8;
+		var distanceWalked:Float = 0;
+		var stepNumber:Int = 0;
+		while (distanceWalked < fullLength && stepNumber < maxSteps) {
+			stepNumber++;
+			final pixelsFromStart:Float = stepLength * stepNumber;
+			getPointAtTime(note, modManager, player, note.strumTime + pixelsFromStart / pixelsPerMs, startVisualDiff + direction * pixelsFromStart);
+
+			final last:Int = walkX.length - 1;
+			final diffX:Float = pointX - walkX[last];
+			final diffY:Float = pointY - walkY[last];
+			distanceWalked += Math.sqrt(diffX * diffX + diffY * diffY);
+
+			walkOffsets.push(pixelsFromStart);
+			saveWalkPoint();
+			walkLengths.push(distanceWalked);
 		}
 
-		if(fixedEnd){
-			final dS:Array<Float> = [0];
-			final dX:Array<Float> = [];
-			final dY:Array<Float> = [];
-			final dA:Array<Float> = [];
-			final dGR:Array<Float> = [];
-			final dGG:Array<Float> = [];
-			final dGB:Array<Float> = [];
-			final dL:Array<Float> = [0];
-
-			evalPoint(n.strumTime, baseVDiff);
-			dX.push(ptX); dY.push(ptY); dA.push(ptA); dGR.push(ptGR); dGG.push(ptGG); dGB.push(ptGB);
-
-			final ds:Float = totalLen / (segs * 4);
-			final maxSteps:Int = segs * 4 * 8;
-			var cum:Float = 0;
-			var k:Int = 0;
-			while (cum < totalLen && k < maxSteps) {
-				k++;
-				final sOff:Float = ds * k;
-				evalPoint(n.strumTime + sOff / pxPerMs, baseVDiff + dirSign * sOff);
-				final last:Int = dX.length - 1;
-				final ddx:Float = ptX - dX[last];
-				final ddy:Float = ptY - dY[last];
-				cum += Math.sqrt(ddx * ddx + ddy * ddy);
-				dS.push(sOff); dX.push(ptX); dY.push(ptY); dA.push(ptA); dGR.push(ptGR); dGG.push(ptGG); dGB.push(ptGB); dL.push(cum);
-			}
-
-			if(cum < totalLen){
-				final n:Int = dX.length;
-				var dirX:Float = 0, dirY:Float = 1;
-				if(n >= 2){
-					final ex:Float = dX[n - 1] - dX[n - 2];
-					final ey:Float = dY[n - 1] - dY[n - 2];
-					final el:Float = Math.sqrt(ex * ex + ey * ey);
-					if (el > 0.0001) { dirX = ex / el; dirY = ey / el; }
+		if (distanceWalked < fullLength) {
+			final count:Int = walkX.length;
+			final last:Int = count - 1;
+			var endDirX:Float = 0;
+			var endDirY:Float = 1;
+			if (count >= 2) {
+				final lastDiffX:Float = walkX[last] - walkX[count - 2];
+				final lastDiffY:Float = walkY[last] - walkY[count - 2];
+				final lineLength:Float = Math.sqrt(lastDiffX * lastDiffX + lastDiffY * lastDiffY);
+				if (lineLength > 0.0001) {
+					endDirX = lastDiffX / lineLength;
+					endDirY = lastDiffY / lineLength;
 				}
-				final rest:Float = totalLen - cum;
-				dS.push(dS[n - 1]);
-				dX.push(dX[n - 1] + dirX * rest);
-				dY.push(dY[n - 1] + dirY * rest);
-				dA.push(dA[n - 1]);
-				dGR.push(dGR[n - 1]);
-				dGG.push(dGG[n - 1]);
-				dGB.push(dGB[n - 1]);
-				dL.push(totalLen);
 			}
-
-			var j:Int = 1;
-			for(i in 0...segs + 1){
-				final target:Float = totalLen * (tStart + (1 - tStart) * (i / segs));
-				while (j < dL.length - 1 && dL[j] < target) j++;
-				final l0:Float = dL[j - 1];
-				final l1:Float = dL[j];
-				final f:Float = (l1 - l0) > 0.00001 ? Math.max(0, Math.min(1, (target - l0) / (l1 - l0))) : 0;
-
-				_curveData.samplesX.push(dX[j - 1] + (dX[j] - dX[j - 1]) * f);
-				_curveData.samplesY.push(dY[j - 1] + (dY[j] - dY[j - 1]) * f);
-				sampleAlphas.push(dA[j - 1] + (dA[j] - dA[j - 1]) * f);
-				sampleGlowsR.push(dGR[j - 1] + (dGR[j] - dGR[j - 1]) * f);
-				sampleGlowsG.push(dGG[j - 1] + (dGG[j] - dGG[j - 1]) * f);
-				sampleGlowsB.push(dGB[j - 1] + (dGB[j] - dGB[j - 1]) * f);
-				sampleVDiffs.push(baseVDiff + dirSign * (dS[j - 1] + (dS[j] - dS[j - 1]) * f));
-			}
-		} else {
-			for(i in 0...segs + 1){
-				final t:Float = tStart + (1 - tStart) * (i / segs);
-				final sampleStrumTime:Float = n.strumTime + segLength * t;
-				final vDiff:Float = modManager.getVisPos(Conductor.songPosition, sampleStrumTime, songSpeed);
-
-				sampleVDiffs.push(vDiff);
-				evalPoint(sampleStrumTime, vDiff);
-
-				_curveData.samplesX.push(ptX);
-				_curveData.samplesY.push(ptY);
-				sampleAlphas.push(ptA);
-				sampleGlowsR.push(ptGR);
-				sampleGlowsG.push(ptGG);
-				sampleGlowsB.push(ptGB);
-			}
+			final missingLength:Float = fullLength - distanceWalked;
+			walkOffsets.push(walkOffsets[last]);
+			walkX.push(walkX[last] + endDirX * missingLength);
+			walkY.push(walkY[last] + endDirY * missingLength);
+			walkAlpha.push(walkAlpha[last]);
+			walkGlowR.push(walkGlowR[last]);
+			walkGlowG.push(walkGlowG[last]);
+			walkGlowB.push(walkGlowB[last]);
+			walkLengths.push(fullLength);
 		}
-		
-		final texW:Float = frames.parent.width;
-		final texH:Float = frames.parent.height;
-		final uStart:Float = frame.frame.x / texW, uEnd:Float = (frame.frame.x + frame.frame.width) / texW;
-		final vStart:Float = frame.frame.y / texH, vEnd:Float = (frame.frame.y + frame.frame.height) / texH;
-		final sampleCount:Int = _curveData.samplesX.length;
+
+		var index:Int = 1;
+		for (i in 0...segmentCount + 1) {
+			final targetLength:Float = fullLength * (startFraction + (1 - startFraction) * (i / segmentCount));
+			while (index < walkLengths.length - 1 && walkLengths[index] < targetLength) index++;
+
+			final lengthBefore:Float = walkLengths[index - 1];
+			final lengthAfter:Float = walkLengths[index];
+			final howFar:Float = (lengthAfter - lengthBefore) > 0.00001 ? Math.max(0, Math.min(1, (targetLength - lengthBefore) / (lengthAfter - lengthBefore))) : 0;
+
+			_curveData.samplesX.push(getBetween(walkX, index, howFar));
+			_curveData.samplesY.push(getBetween(walkY, index, howFar));
+			sampleAlphas.push(getBetween(walkAlpha, index, howFar));
+			sampleGlowR.push(getBetween(walkGlowR, index, howFar));
+			sampleGlowG.push(getBetween(walkGlowG, index, howFar));
+			sampleGlowB.push(getBetween(walkGlowB, index, howFar));
+			sampleVisualDiffs.push(startVisualDiff + direction * getBetween(walkOffsets, index, howFar));
+		}
+	}
+
+	function makeStripEdges(halfWidth:Float):Void {
+		final allX:Array<Float> = _curveData.samplesX;
+		final allY:Array<Float> = _curveData.samplesY;
+		final count:Int = allX.length;
 
 		_curveData.topX.resize(0);
 		_curveData.topY.resize(0);
 		_curveData.botX.resize(0);
 		_curveData.botY.resize(0);
 
-		for (i in 0...sampleCount){
-			final px:Float = _curveData.samplesX[i];
-			final py:Float = _curveData.samplesY[i];
-			final prevI:Int = (i > 0) ? i - 1 : i;
-			final nextI:Int = (i < sampleCount - 1) ? i + 1 : i;
+		for (i in 0...count) {
+			final before:Int = (i > 0) ? i - 1 : i;
+			final after:Int = (i < count - 1) ? i + 1 : i;
 
-			var dx:Float = _curveData.samplesX[nextI] - _curveData.samplesX[prevI];
-			var dy:Float = _curveData.samplesY[nextI] - _curveData.samplesY[prevI];
-			final len:Float = Math.sqrt(dx * dx + dy * dy);
-			if(len > 0.0001){
-				dx /= len;
-				dy /= len;
-			} else { 
-				dx = 0;
-				dy = 1;
+			var dirX:Float = allX[after] - allX[before];
+			var dirY:Float = allY[after] - allY[before];
+			final lineLength:Float = Math.sqrt(dirX * dirX + dirY * dirY);
+			if (lineLength > 0.0001) {
+				dirX /= lineLength;
+				dirY /= lineLength;
+			} else {
+				dirX = 0;
+				dirY = 1;
 			}
 
-			final nx:Float = -dy * halfW;
-			final ny:Float = dx * halfW;
+			final sideX:Float = -dirY * halfWidth;
+			final sideY:Float = dirX * halfWidth;
 
-			_curveData.topX.push(px + nx);
-			_curveData.topY.push(py + ny);
-			_curveData.botX.push(px - nx);
-			_curveData.botY.push(py - ny);
+			_curveData.topX.push(allX[i] + sideX);
+			_curveData.topY.push(allY[i] + sideY);
+			_curveData.botX.push(allX[i] - sideX);
+			_curveData.botY.push(allY[i] - sideY);
+		}
+	}
+
+	function moveToCamera(fromX:Array<Float>, fromY:Array<Float>, toX:Array<Float>, toY:Array<Float>, scrollX:Float, scrollY:Float, cameraCenterX:Float, cameraCenterY:Float, cosAngle:Float, sinAngle:Float):Void {
+		toX.resize(0);
+		toY.resize(0);
+		for (i in 0...fromX.length) {
+			final relX:Float = fromX[i] - scrollX - cameraCenterX;
+			final relY:Float = fromY[i] - scrollY - cameraCenterY;
+			toX.push(relX * cosAngle - relY * sinAngle + cameraCenterX);
+			toY.push(relX * sinAngle + relY * cosAngle + cameraCenterY);
+		}
+	}
+
+	inline function setPieceColor(glowR:Float, glowG:Float, glowB:Float, alphaMultiplier:Float):Void {
+		final colorTransform:ColorTransform = _curveData.transform;
+		colorTransform.redMultiplier = 1 - glowR;
+		colorTransform.greenMultiplier = 1 - glowG;
+		colorTransform.blueMultiplier = 1 - glowB;
+		colorTransform.redOffset = 255 * glowR;
+		colorTransform.greenOffset = 255 * glowG;
+		colorTransform.blueOffset = 255 * glowB;
+		colorTransform.alphaMultiplier = alphaMultiplier;
+		colorTransform.alphaOffset = 0;
+	}
+
+	function drawSustain() {
+		final note:Note = cast this;
+		if (frames == null || frame == null) {
+			super.draw();
+			return;
 		}
 
-		final tPrevs:Array<Float> = [];
-		final tCurs:Array<Float> = [];
-		for (i in 1...sampleCount) {
-			tPrevs.push(tStart + (1 - tStart) * ((i - 1) / n.playField.sustainSegments));
-			tCurs.push(tStart + (1 - tStart) * (i / n.playField.sustainSegments));
-		}
+		final playStateRef:Dynamic = note.createdFrom;
+		final modManager:Dynamic = playStateRef.modManager;
+		final player:Int = note.playField != null ? note.playField.player : 0;
+		final songSpeed:Float = playStateRef.songSpeed;
 
-		for (camera in cameras){
+		var segmentLength:Float = Math.max((playStateRef.initialCrochet + 8) / 4, 10);
+		if (!note.isSustainEnd && note.nextNote != null && note.nextNote.isSustainNote)
+			segmentLength = Math.max(note.nextNote.strumTime - note.strumTime + 2 + extraSusLength, 1);
+
+		var startFraction:Float = 0;
+		if (clipRect != null && frameHeight > 0)
+			startFraction = Math.max(0, Math.min(1, clipRect.y / frameHeight));
+		if (startFraction >= 1) return;
+
+		final segmentCount:Int = note.playField.sustainSegments;
+
+		makeSamples(note, modManager, player, songSpeed, segmentLength, startFraction, segmentCount);
+		makeStripEdges(frameWidth * 0.5 * Math.abs(scale.x));
+
+		final shaderFrame:FlxFrame = (shaders != null && shaders.length > 1) ? renderShaders() : null;
+		final textureFrame:FlxFrame = shaderFrame != null ? shaderFrame : frame;
+		final textureGraphic:FlxGraphic = textureFrame.parent;
+		final shaderToUse:Dynamic = shaderFrame != null ? null : shader;
+
+		final textureWidth:Float = textureGraphic.width;
+		final textureHeight:Float = textureGraphic.height;
+		final leftU:Float = textureFrame.frame.x / textureWidth;
+		final rightU:Float = (textureFrame.frame.x + textureFrame.frame.width) / textureWidth;
+		final topV:Float = textureFrame.frame.y / textureHeight;
+		final bottomV:Float = (textureFrame.frame.y + textureFrame.frame.height) / textureHeight;
+
+		final sampleCount:Int = _curveData.samplesX.length;
+		final vertices:DrawData<Float> = _curveData.vertices;
+		final uvs:DrawData<Float> = _curveData.UVT;
+		final strumAlpha:Float = note.copyAlpha ? note.strum.alpha : 1;
+		final skipPassedPieces:Bool = note.strum.sustainReduce && note.wasGoodHit;
+
+		for (camera in cameras) {
 			if (camera == null || !camera.visible || !camera.exists) continue;
 
+			final cameraAngleRad:Float = camera.angle * (Math.PI / 180);
+			final cosAngle:Float = Math.cos(cameraAngleRad);
+			final sinAngle:Float = Math.sin(cameraAngleRad);
 			final scrollX:Float = camera.scroll.x * scrollFactor.x;
 			final scrollY:Float = camera.scroll.y * scrollFactor.y;
+			final cameraCenterX:Float = camera.width * 0.5;
+			final cameraCenterY:Float = camera.height * 0.5;
 
-			final angleRad:Float = camera.angle * (Math.PI / 180);
-			final cosA:Float = Math.cos(angleRad);
-			final sinA:Float = Math.sin(angleRad);
-			final camCenterX:Float = camera.width * 0.5;
-			final camCenterY:Float = camera.height * 0.5;
+			moveToCamera(_curveData.topX, _curveData.topY, cameraTopX, cameraTopY, scrollX, scrollY, cameraCenterX, cameraCenterY, cosAngle, sinAngle);
+			moveToCamera(_curveData.botX, _curveData.botY, cameraBottomX, cameraBottomY, scrollX, scrollY, cameraCenterX, cameraCenterY, cosAngle, sinAngle);
 
-			inline function transform(x:Float, y:Float):{x:Float, y:Float} {
-				final sx:Float = x - scrollX;
-				final sy:Float = y - scrollY;
-				final relX:Float = sx - camCenterX;
-				final relY:Float = sy - camCenterY;
-				final rx:Float = relX * cosA - relY * sinA;
-				final ry:Float = relX * sinA + relY * cosA;
-				return {x: rx + camCenterX, y: ry + camCenterY};
-			}
-
-			final topT:Array<{x:Float, y:Float}> = [for (i in 0...sampleCount) transform(_curveData.topX[i], _curveData.topY[i])];
-			final botT:Array<{x:Float, y:Float}> = [for (i in 0...sampleCount) transform(_curveData.botX[i], _curveData.botY[i])];
-
-			final camAlphaMult:Float = MathUtil.clamp(alpha * camera.alpha, 0, 1);
+			final cameraAlpha:Float = MathUtil.clamp(alpha * camera.alpha, 0, 1);
 
 			_curveData.point.set(0, 0);
 
-			for (i in 1...sampleCount){
-				if(n.strum.sustainReduce && n.wasGoodHit && sampleVDiffs[i - 1] <= 0 && sampleVDiffs[i] <= 0) continue;
+			for (i in 1...sampleCount) {
+				if (skipPassedPieces && sampleVisualDiffs[i - 1] <= 0 && sampleVisualDiffs[i] <= 0) continue;
 
-				_curveData.vertices.length = 0;
-				_curveData.UVT.length = 0;
+				final pieceTopV:Float = topV + (bottomV - topV) * (startFraction + (1 - startFraction) * ((i - 1) / segmentCount));
+				final pieceBottomV:Float = topV + (bottomV - topV) * (startFraction + (1 - startFraction) * (i / segmentCount));
 
-				_curveData.vertices.push(topT[i - 1].x);
-				_curveData.vertices.push(topT[i - 1].y);
-				_curveData.vertices.push(botT[i - 1].x);
-				_curveData.vertices.push(botT[i - 1].y);
-				_curveData.vertices.push(topT[i].x);
-				_curveData.vertices.push(topT[i].y);
-				_curveData.vertices.push(botT[i].x);
-				_curveData.vertices.push(botT[i].y);
+				vertices.length = 0;
+				vertices.push(cameraTopX[i - 1]);
+				vertices.push(cameraTopY[i - 1]);
+				vertices.push(cameraBottomX[i - 1]);
+				vertices.push(cameraBottomY[i - 1]);
+				vertices.push(cameraTopX[i]);
+				vertices.push(cameraTopY[i]);
+				vertices.push(cameraBottomX[i]);
+				vertices.push(cameraBottomY[i]);
 
-				final vPrev:Float = vStart + (vEnd - vStart) * tPrevs[i - 1];
-				final vCur:Float  = vStart + (vEnd - vStart) * tCurs[i - 1];
+				uvs.length = 0;
+				uvs.push(leftU);
+				uvs.push(pieceTopV);
+				uvs.push(rightU);
+				uvs.push(pieceTopV);
+				uvs.push(leftU);
+				uvs.push(pieceBottomV);
+				uvs.push(rightU);
+				uvs.push(pieceBottomV);
 
-				_curveData.UVT.push(uStart);
-				_curveData.UVT.push(vPrev);
-				_curveData.UVT.push(uEnd);
-				_curveData.UVT.push(vPrev);
-				_curveData.UVT.push(uStart);
-				_curveData.UVT.push(vCur);
-				_curveData.UVT.push(uEnd);
-				_curveData.UVT.push(vCur);
+				setPieceColor((sampleGlowR[i - 1] + sampleGlowR[i]) * 0.5, (sampleGlowG[i - 1] + sampleGlowG[i]) * 0.5, (sampleGlowB[i - 1] + sampleGlowB[i]) * 0.5, (sampleAlphas[i - 1] + sampleAlphas[i]) * 0.5 * cameraAlpha * strumAlpha);
 
-				final segAlpha:Float = (sampleAlphas[i - 1] + sampleAlphas[i]) * 0.5;
-				final segGlowR:Float = (sampleGlowsR[i - 1] + sampleGlowsR[i]) * 0.5;
-				final segGlowG:Float = (sampleGlowsG[i - 1] + sampleGlowsG[i]) * 0.5;
-				final segGlowB:Float = (sampleGlowsB[i - 1] + sampleGlowsB[i]) * 0.5;
-
-				_curveData.transform.redMultiplier = 1 - segGlowR;
-				_curveData.transform.greenMultiplier = 1 - segGlowG;
-				_curveData.transform.blueMultiplier = 1 - segGlowB;
-				_curveData.transform.redOffset = 255 * segGlowR;
-				_curveData.transform.greenOffset = 255 * segGlowG;
-				_curveData.transform.blueOffset = 255 * segGlowB;
-				_curveData.transform.alphaMultiplier = segAlpha * camAlphaMult * (n.copyAlpha ? n.strum.alpha : 1);
-				_curveData.transform.alphaOffset = 0;
-
-				camera.drawTriangles(frames.parent, _curveData.vertices, _curveData.indices, _curveData.UVT, null,
-					_curveData.point, blend, true, antialiasing, _curveData.transform, shader);
+				camera.drawTriangles(textureGraphic, vertices, _curveData.indices, uvs, null, _curveData.point, blend, true, antialiasing, _curveData.transform, shaderToUse);
 			}
 		}
 	}

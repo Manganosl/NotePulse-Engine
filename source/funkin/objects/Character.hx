@@ -9,11 +9,12 @@ import funkin.data.Song;
 import funkin.data.Section;
 import funkin.backend.parsers.CodenameParser;
 import haxe.Json;
+import flixel.util.typeLimit.OneOfTwo;
 
 typedef CharacterFile =
 {
 	var animations:Array<AnimArray>;
-	var image:flixel.util.typeLimit.OneOfTwo<String, Array<String>>;
+	var image:OneOfTwo<String, Array<String>>;
 	var scale:Float;
 	var sing_duration:Float;
 	var healthicon:String;
@@ -25,8 +26,7 @@ typedef CharacterFile =
 	var no_antialiasing:Bool;
 	var healthbar_colors:Array<Int>;
 	var vocals_file:String;
-	@:optional
-	var _editor_isPlayer:Null<Bool>;
+	@:optional var _editor_isPlayer:Null<Bool>;
 }
 
 typedef AnimArray =

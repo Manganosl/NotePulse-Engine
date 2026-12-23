@@ -569,4 +569,4 @@ class DrawInstruction implements IFlxPooled
 	}
 }
 
-typedef Vector3 = DrawInstruction; // For compatibility with old Scripted Modifiers
+typedef Vector3 = DrawInstruction; // For compatibility with old Scripted Modifiers

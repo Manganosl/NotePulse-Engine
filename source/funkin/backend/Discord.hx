@@ -90,7 +90,7 @@ class DiscordClient {
 		presence.details = details;
 		presence.state = state;
 		presence.largeImageKey = 'icon';
-		presence.largeImageText = "Coconut Engine v" + Main.npeVersion;
+		presence.largeImageText = "Coconut Engine v" + Main.coconutVersion;
 		presence.smallImageKey = smallImageKey;
 		presence.startTimestamp = Std.int(startTimestamp / 1000);
 		presence.endTimestamp = Std.int(endTimestamp / 1000);

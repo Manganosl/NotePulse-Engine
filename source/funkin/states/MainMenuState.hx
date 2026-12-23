@@ -99,7 +99,7 @@ class MainMenuState extends MusicBeatState
 			rightItem.x -= rightItem.width;
 		}
 	
-		descText = new FlxText(12, 0, 1180, "Coconut Engine " + (Main.GIT_COMMIT != null ? "Commit " + Main.GIT_COMMIT : "v" + Main.npeVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 16);
+		descText = new FlxText(12, 0, 1180, "Coconut Engine " + (Main.GIT_COMMIT != null ? "Commit " + Main.GIT_COMMIT : "v" + Main.coconutVersion) + "\nPsych Engine v" + Main.psychEngineVersion + "\nFriday Night Funkin' v" + Application.current.meta.get('version'), 16);
 		descText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		descText.scrollFactor.set();
 		descText.borderSize = 1.5;

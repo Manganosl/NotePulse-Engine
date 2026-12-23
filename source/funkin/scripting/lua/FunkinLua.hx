@@ -119,8 +119,8 @@ class FunkinLua {
 		set('rating', 0);
 		set('ratingName', '');
 		set('ratingFC', '');
-		set('version', Main.psychEngineVersion.trim());
-		set('forkVersion', Main.npeVersion.trim());
+		set('psychVersion', Main.psychEngineVersion.trim());
+		set('version', Main.coconutVersion.trim());
 
 		set('inGameOver', false);
 		set('mustHitSection', false);

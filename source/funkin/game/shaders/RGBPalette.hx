@@ -170,7 +170,8 @@ class RGBShaderReference
 		_owner = owner;
 		_original = ref;
 		shader = ref.shader;
-		owner.shader = ref.shader;
+		if(owner.shaders == null) owner.shaders = [];
+		owner.shaders.push(ref.shader);
 		
 		@:bypassAccessor
 		{
@@ -282,7 +283,9 @@ class RGBShaderReference
 			parent.flashB = _original.flashB;
 			parent.enabled = _original.enabled;
 			
-			_owner.shader = parent.shader;
+			if(_owner.shaders.indexOf(_original.shader) >= 0)
+				_owner.shaders[_owner.shaders.indexOf(_original.shader)] = parent.shader;
+			else _owner.shaders.push(parent.shader);
 		}
 	}
 }

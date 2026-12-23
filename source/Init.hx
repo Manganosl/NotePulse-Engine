@@ -56,7 +56,7 @@ class Init extends FlxState {
 			http.onData = function (data:String)
 			{
 				updateVersion = data.split('\n')[0].trim();
-				var curVersion:String = Main.npeVersion.trim();
+				var curVersion:String = Main.coconutVersion.trim();
 				Log.info('version online: ' + updateVersion + ', your version: ' + curVersion);
 				if(updateVersion != curVersion) {
 					Log.warn('versions arent matching!');
