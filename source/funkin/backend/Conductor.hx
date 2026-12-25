@@ -23,6 +23,11 @@ class Conductor
 	public static var bpm(default, set):Float = 100;
 	public static var crochet:Float = ((60 / bpm) * 1000); // beats in milliseconds
 	public static var stepCrochet:Float = crochet / 4; // steps in milliseconds
+	public static var initialBpm:Float = 100;
+	public static var initialCrochet:Float = 600;
+	public static var initialStepCrochet:Float = 150;
+	static var settingMappedBpm:Bool = false;
+	static var startEntry:BPMChangeEvent = {stepTime: 0, songTime: 0, bpm: 100, stepCrochet: 150};
 	public static var songPosition:Float = 0;
 	public static var offset:Float = 0;
 
@@ -67,47 +72,53 @@ class Conductor
 		return lastChange.stepCrochet*4;
 	}
 
-	public static function getBPMFromSeconds(time:Float){
-		var lastChange:BPMChangeEvent = {
-			stepTime: 0,
-			songTime: 0,
-			bpm: bpm,
-			stepCrochet: stepCrochet
-		}
-		for (i in 0...Conductor.bpmChangeMap.length)
+	public static function getBPMFromSeconds(time:Float):BPMChangeEvent {
+		final map = bpmChangeMap;
+		var low:Int = 0;
+		var high:Int = map.length - 1;
+		var found:Int = -1;
+		while (low <= high)
 		{
-			if (time >= Conductor.bpmChangeMap[i].songTime)
-				lastChange = Conductor.bpmChangeMap[i];
+			final middle:Int = (low + high) >> 1;
+			if (time >= map[middle].songTime)
+			{
+				found = middle;
+				low = middle + 1;
+			}
+			else
+				high = middle - 1;
 		}
 
-		return lastChange;
+		return found >= 0 ? map[found] : startEntry;
 	}
 
-	public static function getBPMFromStep(step:Float){
-		var lastChange:BPMChangeEvent = {
-			stepTime: 0,
-			songTime: 0,
-			bpm: bpm,
-			stepCrochet: stepCrochet
-		}
-		for (i in 0...Conductor.bpmChangeMap.length)
+	public static function getBPMFromStep(step:Float):BPMChangeEvent {
+		final map = bpmChangeMap;
+		var low:Int = 0;
+		var high:Int = map.length - 1;
+		var found:Int = -1;
+		while (low <= high)
 		{
-			if (Conductor.bpmChangeMap[i].stepTime<=step)
-				lastChange = Conductor.bpmChangeMap[i];
+			final middle:Int = (low + high) >> 1;
+			if (map[middle].stepTime <= step)
+			{
+				found = middle;
+				low = middle + 1;
+			}
+			else
+				high = middle - 1;
 		}
 
-		return lastChange;
+		return found >= 0 ? map[found] : startEntry;
 	}
 
 	public static function stepToSeconds(step:Float):Float {
-		var lastChange = getBPMFromStep(step);
-		return lastChange.songTime + ((step - lastChange.stepTime) / (lastChange.bpm / 60) / 4) * 1000; // TODO: make less shit and take BPM into account PROPERLY
+		final lastChange = getBPMFromStep(step);
+		return lastChange.songTime + (step - lastChange.stepTime) * (calculateCrochet(lastChange.bpm) / 4);
 	}
 
-	public static function beatToSeconds(beat:Float): Float{
-		var step = beat * 4;
-		var lastChange = getBPMFromStep(step);
-		return lastChange.songTime + ((step - lastChange.stepTime) / (lastChange.bpm / 60)/4) * 1000; // TODO: make less shit and take BPM into account PROPERLY
+	public static function beatToSeconds(beat:Float):Float {
+		return stepToSeconds(beat * 4);
 	}
 
 	public static function getStep(time:Float){
@@ -165,8 +176,28 @@ class Conductor
 		return last.songTime + (step - last.stepTime) * last.stepCrochet;
 	}
 
+	public static function setBPMMap(map:Array<BPMChangeEvent>, startBpm:Float){
+		bpmChangeMap = map;
+		setStartBpm(startBpm);
+	}
+
+	static function setStartBpm(newBpm:Float){
+		initialBpm = newBpm;
+		initialCrochet = calculateCrochet(newBpm);
+		initialStepCrochet = initialCrochet / 4;
+		startEntry.bpm = newBpm;
+		startEntry.stepCrochet = initialStepCrochet;
+	}
+
+	public static function setMappedBpm(newBPM:Float){
+		settingMappedBpm = true;
+		bpm = newBPM;
+		settingMappedBpm = false;
+	}
+
 	public static function mapBPMChanges(song:SwagSong){
 		bpmChangeMap = computeBPMMap(song);
+		setStartBpm(song.bpm);
 		Log.info("New BPM map BUDDY!");
 	}
 
@@ -193,6 +224,9 @@ class Conductor
 		bpm = newBPM;
 		crochet = calculateCrochet(bpm);
 		stepCrochet = crochet / 4;
+
+		if (!settingMappedBpm)
+			setStartBpm(newBPM);
 
 		return bpm = newBPM;
 	}

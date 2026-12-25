@@ -231,7 +231,7 @@ class Note extends ModchartNote {
 
 	inline function getQuantBeat(strumTime:Float):Int
 	{
-		var bpm:Float = Conductor.bpm;
+		var bpm:Float = Conductor.initialBpm;
 		var newTime:Float = strumTime;
 
 		for (change in Conductor.bpmChangeMap)
@@ -349,9 +349,9 @@ class Note extends ModchartNote {
 		return noteType = value;
 	}
 
-	public var createdFrom:Dynamic;
+	public var createdFrom:NoteHost;
 	private var oldSY:Float;
-	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?inEditor:Bool = false, createdFrom:Dynamic = null, ?skipNew:Bool = false)
+	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?inEditor:Bool = false, createdFrom:NoteHost = null, ?skipNew:Bool = false)
 	{
 		super();
 
@@ -362,7 +362,7 @@ class Note extends ModchartNote {
 		animation = new PsychAnimationController(this);
 
 		antialiasing = ClientPrefs.data.antialiasing;
-		if(createdFrom == null) createdFrom = PlayState.instance;
+		final host:NoteHost = createdFrom != null ? createdFrom : PlayState.instance;
 
 		if (prevNote == null)
 			prevNote = this;
@@ -398,8 +398,8 @@ class Note extends ModchartNote {
 			prevNote.nextNote = this;
 			if (prevNote.isSustainNote)
 			{
-				prevNote.scale.y *= Conductor.stepCrochet / 100 * 1.05;
-				if(createdFrom != null && createdFrom.songSpeed != null) prevNote.scale.y *= createdFrom.songSpeed;
+				prevNote.scale.y *= Conductor.initialStepCrochet / 100 * 1.05;
+				if(host != null) prevNote.scale.y *= host.getSongSpeed();
 				if(PlayState.isPixelStage) {
 					prevNote.scale.y *= 1.19;
 					prevNote.scale.y *= (6 / height);
@@ -593,7 +593,7 @@ class Note extends ModchartNote {
 		if(playField != null && playField.hideDraw) return;
 
 		if (isSustainNote && alpha > 0 && visible && strum != null && playField != null
-			&& createdFrom != null && createdFrom.modManager != null && playField.sustainSegments > 1){
+			&& createdFrom != null && createdFrom.getModManager() != null && playField.sustainSegments > 1){
 			drawSustain();
 			return;
 		}

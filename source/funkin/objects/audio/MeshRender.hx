@@ -95,6 +95,26 @@ class MeshRender extends FlxStrip
 		add_tri(a, c, d);
 	}
 	
+	public inline function set_vertex_color(index:Int, color:Int):Void
+	{
+		colors[index] = color;
+	}
+	
+	public inline function restart():Void
+	{
+		vertex_count = 0;
+		index_count = 0;
+	}
+	
+	public function finish():Void
+	{
+		final vertexLength:Int = vertex_count << 1;
+		if (vertices.length != vertexLength) vertices.length = vertexLength;
+		if (uvtData.length != vertexLength) uvtData.length = vertexLength;
+		if (indices.length != index_count) indices.length = index_count;
+		if (colors.length > vertex_count) colors.length = vertex_count;
+	}
+	
 	public function clear()
 	{
 		vertices.length = 0;

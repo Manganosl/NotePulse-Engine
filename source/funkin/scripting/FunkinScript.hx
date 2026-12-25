@@ -353,11 +353,15 @@ class FunkinScript implements HscriptInterface {
 					return;
 				}
 
-				var position:Int = PlayState.instance.members.indexOf(PlayState.instance.gfGroup);
-				if(PlayState.instance.members.indexOf(PlayState.instance.boyfriendGroup) < position) position = PlayState.instance.members.indexOf(PlayState.instance.boyfriendGroup);
-				else if(PlayState.instance.members.indexOf(PlayState.instance.dadGroup) < position) position = PlayState.instance.members.indexOf(PlayState.instance.dadGroup);
+				// Before this, I hadn't though about the obvious fact that you can remove the characters before adding something to it broke
+				var position:Int = -1;
+				for(group in [PlayState.instance.gfGroup, PlayState.instance.dadGroup, PlayState.instance.boyfriendGroup]) {
+					var index:Int = PlayState.instance.members.indexOf(group);
+					if(index >= 0 && (position < 0 || index < position)) position = index;
+				}
 
-				PlayState.instance.insert(position, basic);
+				if(position < 0) PlayState.instance.add(basic);
+				else PlayState.instance.insert(position, basic);
 			});
 
 			obj.variables.set('insert', PlayState.instance.insert);

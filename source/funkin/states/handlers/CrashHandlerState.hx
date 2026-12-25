@@ -29,7 +29,7 @@ class CrashHandlerState extends MusicBeatState
 	
 	override function create()
 	{
-		var bg = new FlxSprite().loadGraphic(Paths.image('coconut'));
+		var bg = new FlxSprite().loadGraphic(Paths.image('coconut2'));
 		bg.setGraphicSize(FlxG.width, FlxG.height);
 		bg.updateHitbox();
 		add(bg);

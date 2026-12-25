@@ -34,6 +34,7 @@ import funkin.objects.Character;
 
 import funkin.states.editors.ChartEditorState;
 import funkin.states.editors.ui.ModchartEditorUI;
+import funkin.backend.Conductor.BPMChangeEvent;
 
 import funkin.states.editors.content.MetaNote.EventMetaNote;
 import funkin.states.editors.content.*;
@@ -55,8 +56,13 @@ enum abstract ModchartUndoAction(String)
 	var SELECT_EVENT = 'Select Event';
 }
 
-class ModchartEditorState extends MusicBeatState
+class ModchartEditorState extends MusicBeatState implements funkin.objects.notes.NoteHost
 {
+
+	public function getSongSpeed():Float return songSpeed;
+	public function getModManager():ModManager return modManager;
+	public function getInitialCrochet():Float return initialCrochet;
+
 	var modManager:ModManager;
 	var initialCrochet:Float = 0;
 	// Borrowed from original PlayState
@@ -66,9 +72,7 @@ class ModchartEditorState extends MusicBeatState
 
 	var ui:ModchartEditorUI;
 
-	var prevGridBg:ChartingGridSprite;
-	var gridBg:ChartingGridSprite;
-	var nextGridBg:ChartingGridSprite;
+	var gridBg:ChartGridSprite;
 
 	var songFinished:Bool = false;
 
@@ -254,15 +258,13 @@ class ModchartEditorState extends MusicBeatState
 		DiscordClient.changePresence('Modcharting a Song', PlayState.SONG.song, null, true, songLength);
 		#end
 
-		gridBg = new ChartingGridSprite(1, 0xFFDFDFDF, 0xFFBFBFBF);
-		gridBg.screenCenter(X);
-		prevGridBg = new ChartingGridSprite(1, 0xFF5F5F5F, 0xFF4A4A4A);
-		nextGridBg = new ChartingGridSprite(1, 0xFF5F5F5F, 0xFF4A4A4A);
-		prevGridBg.x = nextGridBg.x = gridBg.x = camUI.width-gridBg.width-25;
-		prevGridBg.stripes = nextGridBg.stripes = gridBg.stripes = [1];
-		gridBg.cameras = prevGridBg.cameras = nextGridBg.cameras = [camUI];
-		add(prevGridBg);
-		add(nextGridBg);
+		gridBg = new ChartGridSprite(1, ChartEditorState.GRID_SIZE, 0xFFDFDFDF, 0xFFBFBFBF, 0xFFD0D0D0, 0xFFB0B0B0);
+		gridBg.x = camUI.width - gridBg.width - 25;
+		gridBg.scrollFactor.x = 0;
+		gridBg.stripes = [1];
+		gridBg.vortexLineEnabled = true;
+		gridBg.curSection = 0;
+		gridBg.cameras = [camUI];
 		add(gridBg);
 
 		var whiteRect1:FlxSprite = new FlxSprite(gridBg.x-2, 0).makeGraphic(2, FlxG.height, FlxColor.WHITE);
@@ -417,6 +419,120 @@ class ModchartEditorState extends MusicBeatState
 		return pastedEvents;
 	}
 
+	var _map:Array<BPMChangeEvent> = [];
+	var _mapBpm:Float = 100;
+
+	function setBpmMap(map:Array<BPMChangeEvent>, bpm:Float):Void
+	{
+		_map = map;
+		_mapBpm = bpm;
+		Conductor.bpmChangeMap = map;
+		Conductor.bpm = bpm;
+	}
+
+	function initBpmState():Void
+		setBpmMap(Conductor.computeBPMMap(PlayState.SONG), PlayState.SONG.bpm);
+
+	function mapEntryAtTime(time:Float):BPMChangeEvent
+	{
+		var last:BPMChangeEvent = {
+			stepTime: 0,
+			songTime: 0,
+			bpm: _mapBpm,
+			stepCrochet: Conductor.calculateCrochet(_mapBpm) / 4
+		};
+		for (change in _map)
+		{
+			if(time >= change.songTime)
+				last = change;
+		}
+		return last;
+	}
+
+	function mapEntryAtStep(step:Float):BPMChangeEvent
+	{
+		var last:BPMChangeEvent = {
+			stepTime: 0,
+			songTime: 0,
+			bpm: _mapBpm,
+			stepCrochet: Conductor.calculateCrochet(_mapBpm) / 4
+		};
+		for (change in _map)
+		{
+			if(change.stepTime <= step)
+				last = change;
+		}
+		return last;
+	}
+
+	function rowAt(time:Float):Float
+	{
+		var entry:BPMChangeEvent = mapEntryAtTime(time);
+		return entry.stepTime + (time - entry.songTime) / entry.stepCrochet;
+	}
+
+	function timeAtRow(row:Float):Float
+	{
+		var entry:BPMChangeEvent = mapEntryAtStep(row);
+		return entry.songTime + (row - entry.stepTime) * entry.stepCrochet;
+	}
+
+	function stepCrochetAt(time:Float):Float
+		return mapEntryAtTime(time).stepCrochet;
+
+	function sectionAtY(y:Float):Int
+	{
+		var n:Int = (cachedSectionRow != null) ? cachedSectionRow.length : 0;
+		if(n < 2) return 0;
+
+		var row:Float = y / (ChartEditorState.GRID_SIZE * curZoom);
+		var lo:Int = 0;
+		var hi:Int = n - 1;
+		while(lo < hi)
+		{
+			var mid:Int = (lo + hi + 1) >> 1;
+			if(cachedSectionRow[mid] <= row) lo = mid;
+			else hi = mid - 1;
+		}
+		return lo;
+	}
+
+	function timeToY(time:Float):Float
+	{
+		if(cachedSectionRow == null || cachedSectionRow.length < 1) return 0;
+
+		return rowAt(time) * ChartEditorState.GRID_SIZE * curZoom;
+	}
+
+	function yToTime(y:Float):Float
+	{
+		if(cachedSectionRow == null || cachedSectionRow.length < 1) return 0;
+
+		return timeAtRow(y / curZoom / ChartEditorState.GRID_SIZE);
+	}
+
+	function snapYToGrid(y:Float):Float
+	{
+		var top:Float = cachedSectionRow[sectionAtY(y)] * ChartEditorState.GRID_SIZE * curZoom;
+		var local:Float = Math.max(0, y - top);
+		return top + local - (local % ChartEditorState.GRID_SIZE);
+	}
+
+	function layoutGrid()
+	{
+		if(gridBg == null || cachedSectionRow == null) return;
+
+		var n:Int = cachedSectionRow.length - 1;
+		var tops:Array<Float> = [];
+		for (i in 0...(n + 1))
+			tops.push(cachedSectionRow[i] * ChartEditorState.GRID_SIZE * curZoom);
+
+		gridBg.sectionTops = tops;
+		gridBg.beatHeight = ChartEditorState.GRID_SIZE * 4 * curZoom;
+		gridBg.vortexLineEnabled = true;
+		gridBg.curSection = curSec;
+	}
+
 	function _cacheSections()
 	{
 		var time:Float = 0;
@@ -434,15 +550,14 @@ class ModchartEditorState extends MusicBeatState
 			return;
 		}
 
-		Conductor.mapBPMChanges(PlayState.SONG);
-		Conductor.bpm = PlayState.SONG.bpm;
+		initBpmState();
 		var bpm:Float = PlayState.SONG.bpm;
 		var reachedLimit:Bool = false;
 		for (secNum => section in PlayState.SONG.notes){
 			var secs:Null<Float> = cast section.sectionBeats;
 			if(secs == null || Math.isNaN(secs) || secs <= 0) section.sectionBeats = 4;
 	
-			bpm = Conductor.getBPMFromStep(row).bpm;
+			bpm = mapEntryAtStep(row).bpm;
 			var beat:Float = Conductor.calculateCrochet(bpm);
 			
 			cachedSectionRow.push(row);
@@ -453,7 +568,7 @@ class ModchartEditorState extends MusicBeatState
 			var lastTime:Float = time;
 			var rowRound:Int = Math.round(4 * section.sectionBeats);
 			row += rowRound;
-			time = Conductor.stepToSeconds(row);
+			time = timeAtRow(row);
 
 			for (note in section.sectionNotes){
 				if(secNum > 0 && note[0] < lastTime) note[0] = lastTime;
@@ -484,14 +599,13 @@ class ModchartEditorState extends MusicBeatState
 			var beat:Float = Conductor.calculateCrochet(bpm);
 			var sectionBeats:Float = lastSection != null ? lastSection.sectionBeats : 4;
 			var rowRound:Int = Math.round(4 * sectionBeats);
-			var timeAdd:Float = beat * (rowRound / 4);
 			var mustHitSec:Bool = lastSection != null ? lastSection.mustHitSection : true;
 			var changeBpmSec:Bool = false;
 			var altAnimSec:Bool = lastSection != null ? lastSection.altAnim : false;
 			var gfSec:Bool = false;
 
 			while(!reachedLimit){
-				bpm = Conductor.getBPMFromStep(row).bpm;
+				bpm = mapEntryAtStep(row).bpm;
 				beat = Conductor.calculateCrochet(bpm);
 				PlayState.SONG.notes.push({
 					sectionNotes: [],
@@ -510,7 +624,7 @@ class ModchartEditorState extends MusicBeatState
 				cachedSectionBPMs.push(bpm);
 
 				row += rowRound;
-				time = Conductor.stepToSeconds(row);
+				time = timeAtRow(row);
 
 				if(time >= FlxG.sound.music.length){
 					reachedLimit = true;
@@ -519,37 +633,7 @@ class ModchartEditorState extends MusicBeatState
 		}
 		cachedSectionRow.push(row);
 		cachedSectionTimes.push(time);
-	}
-
-	function adaptNotesToNewTimes(oldTimes:Array<Float>){
-		var gridLerp:Float = FlxMath.bound((scrollY + FlxG.height/2 - gridBg.y) / gridBg.height, 0.000001, 0.999999);
-		_cacheSections();
-		
-		for (event in events)
-		{
-			var secNum:Int = 0;
-			for (time in cachedSectionTimes)
-			{
-				if(time > event.strumTime) break;
-				secNum++;
-			}
-			positionNoteYOnTime(event, secNum);
-		}
-		
-		var time:Float = FlxMath.remapToRange(gridLerp, 0, 1, cachedSectionTimes[curSec], cachedSectionTimes[curSec + 1]);
-		if(Math.isNaN(time))
-		{
-			time = 0;
-			curSec = 0;
-		}
-		
-		if(FlxG.sound.music != null && time >= FlxG.sound.music.length){
-			time = FlxG.sound.music.length - 1;
-			curSec = PlayState.SONG.notes.length - 1;
-		}
-		FlxG.sound.music.time = time;
-		Conductor.songPosition = time;
-		loadSection();
+		layoutGrid();
 	}
 
 	function updateScrollY()
@@ -559,7 +643,7 @@ class ModchartEditorState extends MusicBeatState
 		var secRows:Null<Float> = cast cachedSectionRow[curSec];
 		if(secStartTime == null || secCrochet == null || secRows == null) return;
 
-		scrollY = Conductor.getStep(Conductor.songPosition) * ChartEditorState.GRID_SIZE * curZoom - FlxG.height/2;
+		scrollY = timeToY(Conductor.songPosition) - FlxG.height/2;
 	}
 
 	var sectionFirstNoteID:Int = 0;
@@ -596,33 +680,9 @@ class ModchartEditorState extends MusicBeatState
 		curSec = Std.int(FlxMath.bound(curSec, 0, PlayState.SONG.notes.length-1));
 		Conductor.bpm = PlayState.SONG.bpm;
 
-		var hei:Float = 0;
-		if(curSec > 0)
-		{
-			prevGridBg.y = cachedSectionRow[curSec-1] * ChartEditorState.GRID_SIZE * curZoom;
-			prevGridBg.rows = 4 * PlayState.SONG.notes[curSec-1].sectionBeats * curZoom;
-			prevGridBg.visible = showPreviousSection;
-			hei += prevGridBg.height;
-		}
-		else prevGridBg.visible = false;
-
-		if(curSec < PlayState.SONG.notes.length - 1)
-		{
-			nextGridBg.y = cachedSectionRow[curSec+1] * ChartEditorState.GRID_SIZE * curZoom;
-			nextGridBg.rows = 4 * PlayState.SONG.notes[curSec+1].sectionBeats * curZoom;
-			nextGridBg.visible = showNextSection;
-			hei += nextGridBg.height;
-		}
-		else nextGridBg.visible = false;
-
-		gridBg.y = cachedSectionRow[curSec] * ChartEditorState.GRID_SIZE * curZoom;
-		gridBg.rows = 4 * PlayState.SONG.notes[curSec].sectionBeats * curZoom;
-		hei += gridBg.height;
+		gridBg.curSection = curSec;
 
 		softReloadNotes();
-
-		prevGridBg.vortexLineEnabled = gridBg.vortexLineEnabled = nextGridBg.vortexLineEnabled = true;
-		prevGridBg.vortexLineSpace = gridBg.vortexLineSpace = nextGridBg.vortexLineSpace = ChartEditorState.GRID_SIZE * 4 * curZoom;
 	}
 
 	inline function getCurChartSection()
@@ -671,8 +731,8 @@ class ModchartEditorState extends MusicBeatState
 				var nextMaxTime:Float = getMaxNoteTime(curSec+1);
 				function otherSecFilter(note:MetaNote)
 				{
-					return (prevGridBg.visible && (note.strumTime >= prevMinTime && note.strumTime < prevMaxTime)) ||
-						(nextGridBg.visible && (note.strumTime >= nextMinTime && note.strumTime < nextMaxTime));
+					return (showPreviousSection && curSec > 0 && (note.strumTime >= prevMinTime && note.strumTime < prevMaxTime)) ||
+						(showNextSection && curSec < PlayState.SONG.notes.length - 1 && (note.strumTime >= nextMinTime && note.strumTime < nextMaxTime));
 				}
 
 				for(event in events.filter(otherSecFilter)){
@@ -774,7 +834,7 @@ class ModchartEditorState extends MusicBeatState
 
 	function positionNoteYOnTime(note:MetaNote, section:Int)
 	{
-		var noteY:Float = Conductor.getStep(note.strumTime) * ChartEditorState.GRID_SIZE * curZoom;
+		var noteY:Float = timeToY(note.strumTime);
 		noteY = Math.max(noteY, -150);
 		note.y = noteY + (ChartEditorState.GRID_SIZE/2 - note.height/2);
 		note.chartY = noteY;
@@ -818,16 +878,16 @@ class ModchartEditorState extends MusicBeatState
 			togglePause();
 
 		if (FlxG.keys.justPressed.RIGHT && !inputFocused)
-			seek(Conductor.stepCrochet);
+			seek(stepCrochetAt(Conductor.songPosition));
 
 		if (FlxG.keys.justPressed.LEFT && !inputFocused)
-			seek(-Conductor.stepCrochet);
+			seek(-stepCrochetAt(Conductor.songPosition));
 
 		if (FlxG.keys.justPressed.D && !inputFocused)
-			seek(Conductor.stepCrochet*4*4);
+			seek(stepCrochetAt(Conductor.songPosition)*4*4);
 
 		if (FlxG.keys.justPressed.A && !inputFocused)
-			seek(-Conductor.stepCrochet*4*4);
+			seek(-stepCrochetAt(Conductor.songPosition)*4*4);
 
 		if (FlxG.keys.justReleased.W && !inputFocused)
 			reloadManager();
@@ -931,7 +991,7 @@ class ModchartEditorState extends MusicBeatState
 			if(canContinue){
 				if(FlxG.keys.pressed.W != FlxG.keys.pressed.S){
 					var speedMult:Float = (FlxG.keys.pressed.SHIFT ? 4 : 1) / (holdingAlt ? 4 : 1);
-					var scrubDelta:Float = Conductor.crochet * speedMult * 1.5 * elapsed / curZoom;
+					var scrubDelta:Float = stepCrochetAt(Conductor.songPosition) * 4 * speedMult * 1.5 * elapsed / curZoom;
 					if(FlxG.keys.pressed.W)
 						seek(-scrubDelta, false);
 					else if(!FlxG.keys.pressed.CONTROL)
@@ -950,6 +1010,7 @@ class ModchartEditorState extends MusicBeatState
 					else
 						curZoom = zoomList[Std.int(Math.min(zoomIndex + 1, zoomList.length - 1))];
 
+					layoutGrid();
 					for (event in events){
 						var secNum:Int = 0;
 						for (time in cachedSectionTimes){
@@ -1009,30 +1070,18 @@ class ModchartEditorState extends MusicBeatState
 			stopMovingNotes();
 
 		var minX:Float = gridBg.x;
+		var gridEndY:Float = (gridBg.sectionTops.length > 0) ? gridBg.sectionTops[gridBg.sectionTops.length - 1] : 0;
 		if(FlxG.mouse.x >= minX && FlxG.mouse.x < gridBg.x + gridBg.width && !overlapsUI){
-			var diffX:Float = FlxG.mouse.x - gridBg.x;
-			var diffY:Float = (FlxG.mouse.y+camUI.scroll.y) - gridBg.y;
+			var mouseY:Float = FlxG.mouse.y + camUI.scroll.y;
+			var cursorY:Float = Math.max(0, Math.min(mouseY, gridEndY - 0.001));
 			if(!FlxG.keys.pressed.SHIFT)
-				diffY -= diffY % ChartEditorState.GRID_SIZE;
+				cursorY = snapYToGrid(cursorY);
 
-			if(nextGridBg.visible) diffY = Math.min(diffY, gridBg.height + nextGridBg.height);
-			else diffY = Math.min(diffY, gridBg.height);
-
-			if(prevGridBg.visible) diffY = Math.max(diffY, -prevGridBg.height);
-			else diffY = Math.max(diffY, 0);
-
-			var noteData:Int = Math.floor(diffX / ChartEditorState.GRID_SIZE);
+			var noteData:Int = Math.floor((FlxG.mouse.x - gridBg.x) / ChartEditorState.GRID_SIZE);
 			dummyArrow.x = gridBg.x + noteData * ChartEditorState.GRID_SIZE;
 			dummyArrow.visible = !selectionBox.visible;
+			dummyArrow.y = cursorY;
 			noteData--;
-
-			if(FlxG.keys.pressed.SHIFT || (FlxG.mouse.y+camUI.scroll.y) >= gridBg.y || !prevGridBg.visible)
-				dummyArrow.y = gridBg.y + diffY;
-			else {
-				var t:Float = (diffY - ChartEditorState.GRID_SIZE);
-				if((FlxG.mouse.y+camUI.scroll.y) >= gridBg.y) t *= curZoom;
-				dummyArrow.y = gridBg.y + t;
-			}
 
 			if(isMovingNotes){
 				if(dummyArrow.y != movingNotesLastY){
@@ -1042,13 +1091,8 @@ class ModchartEditorState extends MusicBeatState
 						if(note == null) continue;
 
 						note.chartY += diff;
-						var row:Float = (note.chartY / ChartEditorState.GRID_SIZE) / curZoom;
-						var noteSecRow:Int = 0;
-						while(noteSecRow + 1 < cachedSectionRow.length && cachedSectionRow[noteSecRow + 1] <= row)
-							noteSecRow++;
-
-						note.setStrumTime(Math.max(-5000, Conductor.stepToSeconds(Conductor.getStep(note.strumTime) + diff / ChartEditorState.GRID_SIZE / curZoom)));
-						positionNoteYOnTime(note, noteSecRow);
+						note.setStrumTime(Math.max(-5000, yToTime(timeToY(note.strumTime) + diff)));
+						positionNoteYOnTime(note, curSec);
 						note.updateEventText();
 					}
 					movingNotesLastY = dummyArrow.y;
@@ -1094,8 +1138,8 @@ class ModchartEditorState extends MusicBeatState
 							FlxG.sound.play(Paths.sound('chartingSounds/noteErase'));
 							onSelectNote();
 						}
-					} else if(!holdingAlt && (FlxG.mouse.y+camUI.scroll.y) >= gridBg.y && (FlxG.mouse.y+camUI.scroll.y) < gridBg.y + gridBg.height){ // Add event
-						var strumTime:Float = (diffY / ChartEditorState.GRID_SIZE * Conductor.stepCrochet / curZoom) + cachedSectionTimes[curSec];
+					} else if(!holdingAlt && mouseY >= 0 && mouseY < gridEndY){ // Add event
+						var strumTime:Float = Math.max(0, yToTime(cursorY));
 
 						var didAdd:Bool = false;
 						var eventAdded:EventMetaNote;
@@ -1446,65 +1490,8 @@ class ModchartEditorState extends MusicBeatState
 		}
 	}
 
-	public function noteFollowStrum(daNote:Note){
-		var pN:Int = daNote.playField.player;
-		daNote.distance = modManager.getVisPos(Conductor.songPosition, daNote.strumTime, songSpeed);
-		var pos = modManager.getPos(daNote.strumTime, daNote.distance, daNote.strumTime - Conductor.songPosition, curDecBeat, daNote.noteData, pN, daNote, [], daNote.vec3Cache);
-		modManager.updateObject(curDecBeat, daNote, pos, pN);
-
-		pos.x += daNote.offsetX;
-		if(daNote.isSustainNote){
-			pos.x += daNote.parent.width/2 - daNote.width/2;
-			pos.y += daNote.parent.height/2;
-		}
-		pos.y += daNote.offsetY;
-		daNote.x = pos.x;
-		daNote.y = pos.y + daNote.strum.y - 50;
-		daNote.z = pos.z;
-		daNote.scale.x = pos.scaleX * daNote.defScale.x;
-		if(!daNote.isSustainNote){
-			daNote.scale.y = pos.scaleY * daNote.defScale.y;
-			daNote.skewOffset.x = pos.skewX;
-			daNote.skewOffset.y = pos.skewY;
-			daNote.angle3D.x = pos.angleX;
-			daNote.angle3D.y = pos.angleY;
-			daNote.angle3D.z = pos.angleZ;
-		}
-
-		if((daNote.playField != null && daNote.playField.sustainSegments == 1) || !daNote.isSustainNote)
-    		daNote.setColorTransform(1 - pos.glowR, 1 - pos.glowG, 1 - pos.glowB, (pos.alpha * (daNote.copyAlpha ? daNote.strum.alpha : 1)), 255 * pos.glowR, 255 * pos.glowG, 255 * pos.glowB, 0);
-
-		if(daNote.isSustainNote){
-			var holdCrochet:Float = Math.max(((initialCrochet + 8) / 4), 10);
-			var futureSongPos = Conductor.songPosition + holdCrochet;
-			var diff = daNote.strumTime - futureSongPos;
-			var vDiff = modManager.getVisPos(futureSongPos, daNote.strumTime, songSpeed);
-
-			var nextPos = modManager.getPos(daNote.strumTime, vDiff, diff, Conductor.getStep(futureSongPos) / 4, daNote.noteData, pN, daNote, [], daNote.vec3Cache);
-									
-			nextPos.x += daNote.offsetX;
-			if(daNote.isSustainNote) nextPos.x += daNote.parent.width/2 - daNote.width/2;
-			nextPos.y += daNote.offsetY;
-			if(daNote.isSustainNote) nextPos.y += daNote.parent.height/2;
-
-			var diffX = (nextPos.x - pos.x);
-			var diffY = (nextPos.y - pos.y);
-			var diffZ = (nextPos.z - pos.z);
-
-			if((daNote.playField != null && daNote.playField.sustainSegments == 1)){
-				var rad = Math.atan2(diffY, diffX);
-				var deg = rad * (180 / Math.PI);
-				daNote.angle3D.z = (deg != 0) ? (deg + 90) : 0;
-			}
-
-			var visualDist = Math.sqrt(diffX * diffX + diffY * diffY + diffZ * diffZ);
-			if(daNote.frameHeight != 0){
-				if(!daNote.isSustainEnd) daNote.scale.y = (visualDist / daNote.frameHeight);
-				else daNote.scale.y = 1;
-			}
-		daNote.clip(daNote.playField.members[daNote.noteData]);
-		}
-	}
+	public function noteFollowStrum(daNote:Note)
+		modManager.followStrum(daNote, curDecBeat, songSpeed, initialCrochet);
 	
 	var lastStepHit:Int = -1;
 	override function stepHit()
@@ -1739,8 +1726,8 @@ class ModchartEditorState extends MusicBeatState
 		var songData = PlayState.SONG;
 		var noteData:Array<SwagSection> = songData.notes;
 
-		initialCrochet = Conductor.crochet;
-		var holdCrochet:Float = Math.max(Conductor.stepCrochet, 10);
+		initialCrochet = Conductor.initialCrochet;
+		var holdCrochet:Float = Math.max(Conductor.initialStepCrochet, 10);
 
 		for (section in noteData)
 		{

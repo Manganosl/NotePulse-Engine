@@ -15,6 +15,8 @@ typedef Node = {
 }
 
 class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
+	static final noExclusions:Array<String> = [];
+
 	public var doTraces:Bool = true;
 	public var swapPlayers:Bool = false;
 	public var chartEventOffset:Bool = false;
@@ -525,6 +527,71 @@ class ModManager implements flixel.util.FlxDestroyUtil.IFlxDestroyable {
 			note.offset.y += note.typeOffsetY;
 		}
     }
+
+	public function followStrum(note:Note, beat:Float, songSpeed:Float, initialCrochet:Float):Void {
+		final playField:PlayField = note.playField;
+		final player:Int = playField.player;
+		note.distance = getVisPos(Conductor.songPosition, note.strumTime, songSpeed);
+
+		final pos:DrawInstruction = getPos(note.strumTime, note.distance, note.strumTime - Conductor.songPosition, beat, note.noteData, player, note, noExclusions, note.vec3Cache);
+		updateObject(beat, note, pos, player);
+
+		pos.x += note.offsetX;
+		if (note.isSustainNote) {
+			pos.x += note.parent.width / 2 - note.width / 2;
+			pos.y += note.parent.height / 2;
+		}
+		pos.y += note.offsetY;
+		note.x = pos.x;
+		note.y = pos.y + note.strum.y - 50;
+		note.z = pos.z;
+		note.scale.x = pos.scaleX * note.defScale.x;
+
+		if (!note.isSustainNote) {
+			note.scale.y = pos.scaleY * note.defScale.y;
+			note.skewOffset.x = pos.skewX;
+			note.skewOffset.y = pos.skewY;
+			note.angle3D.x = pos.angleX;
+			note.angle3D.y = pos.angleY;
+			note.angle3D.z = pos.angleZ;
+		}
+
+		if (playField.sustainSegments == 1 || !note.isSustainNote)
+			note.setColorTransform(1 - pos.glowR, 1 - pos.glowG, 1 - pos.glowB, pos.alpha * (note.copyAlpha ? note.strum.alpha : 1), 255 * pos.glowR, 255 * pos.glowG, 255 * pos.glowB, 0);
+
+		if (!note.isSustainNote) return;
+
+		final overlap:Float = playField.sustainSegments == 1 ? 2 : 0;
+		final futureSongPosition:Float = Conductor.songPosition + funkin.game.modchart.objects.ModchartNote.getHoldLength(initialCrochet, overlap);
+		final futureTimeDiff:Float = note.strumTime - futureSongPosition;
+		final futureVisualDiff:Float = getVisPos(futureSongPosition, note.strumTime, songSpeed);
+
+		final nextPos:DrawInstruction = getPos(note.strumTime, futureVisualDiff, futureTimeDiff, Conductor.getStep(futureSongPosition) / 4, note.noteData, player, note, noExclusions, note.vec3Cache);
+		nextPos.x += note.offsetX;
+		nextPos.x += note.parent.width / 2 - note.width / 2;
+		nextPos.y += note.offsetY;
+		nextPos.y += note.parent.height / 2;
+
+		final diffX:Float = nextPos.x - pos.x;
+		final diffY:Float = nextPos.y - pos.y;
+		final diffZ:Float = nextPos.z - pos.z;
+
+		if (playField.sustainSegments == 1) {
+			final degrees:Float = Math.atan2(diffY, diffX) * (180 / Math.PI);
+			note.angle3D.z = (degrees != 0) ? (degrees + 90) : 0;
+		}
+
+		if (note.frameHeight != 0) {
+			if (!note.isSustainEnd) {
+				final visualDistance:Float = Math.sqrt(diffX * diffX + diffY * diffY + diffZ * diffZ);
+				note.scale.y = visualDistance / note.frameHeight;
+			} else {
+				note.scale.y = funkin.states.PlayState.isPixelStage ? 8 : 1;
+			}
+		}
+
+		note.clip(playField.members[note.noteData]);
+	}
 
 	public inline function getVisPos(songPos:Float=0, strumTime:Float=0, songSpeed:Float=1){
 		scrollSpeed = songSpeed;

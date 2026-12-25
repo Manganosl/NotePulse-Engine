@@ -22,6 +22,8 @@ class AlphaModifier extends NoteModifier
 	var sStealthPast:Modifier;
 	var sDontGlow:Modifier;
 	var sPathAlpha:Modifier;
+	var sStealthGlow:Array<Modifier>;
+	var cStealthGlow:Array<Array<Modifier>>;
 	var cAlpha:Array<Modifier>;
 	var cNoteAlpha:Array<Modifier>;
 	var cReceptorAlpha:Array<Modifier>;
@@ -65,7 +67,11 @@ class AlphaModifier extends NoteModifier
 		sReceptorGlow = [];
 		cGlow = [];
 		cReceptorGlow = [];
+		sStealthGlow = [];
+		cStealthGlow = [];
 		for(channel in ["", "R", "G", "B"]){
+			sStealthGlow.push(submods.get("stealthGlow" + channel));
+			cStealthGlow.push(bindColumn("stealthGlow" + channel));
 			sGlow.push(submods.get("glow" + channel));
 			sReceptorGlow.push(submods.get("receptorGlow" + channel));
 			cGlow.push(bindColumn("glow" + channel));
@@ -104,7 +110,7 @@ class AlphaModifier extends NoteModifier
 			+ (FlxG.height * 0.5) * both(sSuddenOffset, cSuddenOffset, column, player);
 	}
 
-	function getVisibility(yPos:Float, player:Int, column:Int):Float{
+	function getVisibility(yPos:Float, player:Int, column:Int, onlyHiddenSudden:Bool = false):Float{
 		var distFromCenter = yPos;
 		var alpha:Float = 0;
 
@@ -123,6 +129,8 @@ class AlphaModifier extends NoteModifier
 			var suddenAdjust = MathUtil.clamp(MathUtil.scale(yPos, getSuddenStart(player, column), getSuddenEnd(player, column), 0, -1), -1, 0);
 			alpha += suddenValue * suddenAdjust;
 		}
+
+		if (onlyHiddenSudden) return MathUtil.clamp(alpha + 1, 0, 1);
 
 		if (getValue(player) != 0) alpha -= getValue(player);
 
@@ -147,6 +155,9 @@ class AlphaModifier extends NoteModifier
 		var glow = MathUtil.scale(visible, 1, 0.5, 0, 1.3);
 		return MathUtil.clamp(glow, 0, 1);
 	}
+
+	inline function stealthGlowScale(channel:Int, column:Int, player:Int):Float
+		return Math.max(0, 1 + both(sStealthGlow[0], cStealthGlow[0], column, player) + both(sStealthGlow[channel + 1], cStealthGlow[channel + 1], column, player));
 
 	function getAlpha(visible:Float){
 		var alpha = MathUtil.scale(visible, 0.5, 0, 1, 0);
@@ -178,9 +189,9 @@ class AlphaModifier extends NoteModifier
 
 			pos.alpha = finalAlpha * alphaMod;
 			var manual:Float = both(sGlow[0], cGlow[0], data, player);
-			pos.glowR = MathUtil.clamp(glow + manual + both(sGlow[1], cGlow[1], data, player), 0, 1);
-			pos.glowG = MathUtil.clamp(glow + manual + both(sGlow[2], cGlow[2], data, player), 0, 1);
-			pos.glowB = MathUtil.clamp(glow + manual + both(sGlow[3], cGlow[3], data, player), 0, 1);
+			pos.glowR = MathUtil.clamp(glow * stealthGlowScale(0, data, player) + manual + both(sGlow[1], cGlow[1], data, player), 0, 1);
+			pos.glowG = MathUtil.clamp(glow * stealthGlowScale(1, data, player) + manual + both(sGlow[2], cGlow[2], data, player), 0, 1);
+			pos.glowB = MathUtil.clamp(glow * stealthGlowScale(2, data, player) + manual + both(sGlow[3], cGlow[3], data, player), 0, 1);
 		} else {
 			var alphaMod = (1 - subVal(sAlpha, player)) * (1 - colVal(cAlpha, data, player))
 				* (1 - subVal(sReceptorAlpha, player)) * (1 - colVal(cReceptorAlpha, data, player));
@@ -199,11 +210,9 @@ class AlphaModifier extends NoteModifier
 
 	override function updateReceptor(beat:Float, receptor:StrumNote, pos:DrawInstruction, player:Int){
 		if(receptor.parentField != null && !receptor.leaving){
-			@:privateAccess
-			var mesh = receptor.parentField.notePathMeshes.get(receptor.noteData); // Everyone loves crashes
-			if(mesh != null){
-				mesh.alphaMult = (1 - subVal(sPathAlpha, player)) * (1 - colVal(cPathAlpha, receptor.noteData, player));
-			}
+			//if(mesh != null){
+			//	mesh.alphaMult = (1 - subVal(sPathAlpha, player)) * (1 - colVal(cPathAlpha, receptor.noteData, player));
+			//}
 		}
 	}
 
@@ -230,7 +239,11 @@ class AlphaModifier extends NoteModifier
 			"receptorGlow",
 			"receptorGlowR",
 			"receptorGlowG",
-			"receptorGlowB"
+			"receptorGlowB",
+			"stealthGlow",
+			"stealthGlowR",
+			"stealthGlowG",
+			"stealthGlowB"
 		];
 		for(i in 0...PlayState.SONG.mania+1){
 			subMods.push('noteAlpha$i');
@@ -246,6 +259,7 @@ class AlphaModifier extends NoteModifier
 			for(channel in ["", "R", "G", "B"]){
 				subMods.push('glow$channel$i');
 				subMods.push('receptorGlow$channel$i');
+				subMods.push('stealthGlow$channel$i');
 			}
 		}
 		return subMods;

@@ -76,8 +76,13 @@ import funkin.game.modchart.*;
  * "function eventEarlyTrigger" - Used for making your event start a few MILLISECONDS earlier
  * "function triggerEvent" - Called when the song hits your event's timestamp, this is probably what you were looking for
 **/
-class PlayState extends MusicBeatState
+class PlayState extends MusicBeatState implements funkin.objects.notes.NoteHost
 {
+
+	public function getSongSpeed():Float return songSpeed;
+	public function getModManager():ModManager return modManager;
+	public function getInitialCrochet():Float return initialCrochet;
+
 	public var modManager:ModManager;
 
 	public static var STRUM_X = 42;
@@ -1351,8 +1356,8 @@ class PlayState extends MusicBeatState
 		while(noteRows.length != PlayField.fields.length)
 			noteRows.push([]);
 
-		initialCrochet = Conductor.crochet;
-		var holdCrochet:Float = Math.max(Conductor.stepCrochet, 10);
+		initialCrochet = Conductor.initialCrochet;
+		var holdCrochet:Float = Math.max(Conductor.initialStepCrochet, 10);
 
 		for (section in noteData)
 		{
@@ -2955,64 +2960,8 @@ class PlayState extends MusicBeatState
 
 	//// Strums | Notes ////
 
-	public function noteFollowStrum(daNote:Note){
-		var pN:Int = daNote.playField.player;
-		
-		daNote.distance = modManager.getVisPos(Conductor.songPosition, daNote.strumTime, songSpeed);
-
-		var pos = modManager.getPos(daNote.strumTime, daNote.distance, daNote.strumTime - Conductor.songPosition, curDecBeat, daNote.noteData, pN, daNote, [], daNote.vec3Cache);
-		modManager.updateObject(curDecBeat, daNote, pos, pN);
-
-		pos.x += daNote.offsetX;
-		if(daNote.isSustainNote){
-			pos.x += daNote.parent.width/2 - daNote.width/2;
-			pos.y += daNote.parent.height/2;
-		}
-		pos.y += daNote.offsetY;
-		daNote.x = pos.x;
-		daNote.y = pos.y + daNote.strum.y - 50;
-		daNote.z = pos.z;
-		daNote.scale.x = pos.scaleX * daNote.defScale.x;
-		if(!daNote.isSustainNote){
-			daNote.scale.y = pos.scaleY * daNote.defScale.y;
-			daNote.skewOffset.x = pos.skewX;
-			daNote.skewOffset.y = pos.skewY;
-			daNote.angle3D.x = pos.angleX;
-			daNote.angle3D.y = pos.angleY;
-			daNote.angle3D.z = pos.angleZ;
-		}
-		daNote.setColorTransform(1 - pos.glowR, 1 - pos.glowG, 1 - pos.glowB, (pos.alpha * (daNote.copyAlpha ? daNote.strum.alpha : 1)), 255 * pos.glowR, 255 * pos.glowG, 255 * pos.glowB, 0);
-		if(daNote.isSustainNote){
-			var holdCrochet:Float = Math.max(((initialCrochet + 8) / 4), 10);
-			var futureSongPos = Conductor.songPosition + holdCrochet;
-			var diff = daNote.strumTime - futureSongPos;
-			var vDiff = modManager.getVisPos(futureSongPos, daNote.strumTime, songSpeed);
-
-			var nextPos = modManager.getPos(daNote.strumTime, vDiff, diff, Conductor.getStep(futureSongPos) / 4, daNote.noteData, pN, daNote, [], daNote.vec3Cache);
-									
-			nextPos.x += daNote.offsetX;
-			if(daNote.isSustainNote) nextPos.x += daNote.parent.width/2 - daNote.width/2;
-			nextPos.y += daNote.offsetY;
-			if(daNote.isSustainNote) nextPos.y += daNote.parent.height/2;
-
-			var diffX = (nextPos.x - pos.x);
-			var diffY = (nextPos.y - pos.y);
-			var diffZ = (nextPos.z - pos.z);
-
-			if((daNote.playField != null && daNote.playField.sustainSegments == 1)){
-				var rad = Math.atan2(diffY, diffX);
-				var deg = rad * (180 / Math.PI);
-				daNote.angle3D.z = (deg != 0) ? (deg + 90) : 0;
-			}
-
-			var visualDist = Math.sqrt(diffX * diffX + diffY * diffY + diffZ * diffZ);
-			if(daNote.frameHeight != 0){
-				if(!daNote.isSustainEnd) daNote.scale.y = (visualDist / daNote.frameHeight);
-				else daNote.scale.y = 1 * (PlayState.isPixelStage ? 8 : 1);
-			}
-		daNote.clip(daNote.playField.members[daNote.noteData]);
-		}
-	}
+	public function noteFollowStrum(daNote:Note)
+		modManager.followStrum(daNote, curDecBeat, songSpeed, initialCrochet);
 
 	public function clearNotesBefore(time:Float)
 	{
@@ -4010,7 +3959,7 @@ class PlayState extends MusicBeatState
 		var mapped:Float = Conductor.getBPMAtTime(Conductor.songPosition - ClientPrefs.data.noteOffset, SONG.bpm);
 		if (mapped == Conductor.bpm) return;
 
-		Conductor.bpm = mapped;
+		Conductor.setMappedBpm(mapped);
 		setOnScripts('curBpm', Conductor.bpm);
 		setOnScripts('crochet', Conductor.crochet);
 		setOnScripts('stepCrochet', Conductor.stepCrochet);

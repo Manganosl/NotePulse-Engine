@@ -57,9 +57,8 @@ class FreezeModifier extends NoteModifier {
             k = visualDiff / timeDiff;
             _k = k;
         } else {
-            var pf:Dynamic = note.createdFrom;
-            var s:Dynamic = pf != null ? pf.songSpeed : null;
-            k = s != null ? 0.45 * cast(s, Float) : _k;
+            var host = note.createdFrom;
+            k = host != null ? 0.45 * host.getSongSpeed() : _k;
         }
 
         var speed = modMgr.getValue('xmod', player) * modMgr.getValue(getXmodName(data), player) * note.multSpeed;
